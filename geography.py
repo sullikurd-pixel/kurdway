@@ -7,6 +7,7 @@ import ssl
 import certifi
 from contextlib import closing
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from database import connect, initialize
 from fastapi import APIRouter, Request as APIRequest, HTTPException
@@ -62,7 +63,7 @@ def store(region, data):
             longitude=excluded.longitude,tags=excluded.tags,fetched_at=excluded.fetched_at""", rows)
     return len(rows)
 
-def download(region):
+def download_once(region):
     box = ",".join(map(str,BOXES[region]))
     query = '[out:json][timeout:25];node["natural"="peak"]["name"]('+box+');out 2500;'
     req = Request("https://overpass-api.de/api/interpreter",
@@ -73,6 +74,19 @@ def download(region):
     if len(raw) > 12*1024*1024:
         raise ValueError("Response exceeds size limit")
     return json.loads(raw)
+
+def download(region):
+    """Retry temporary gateway failures, without bypassing TLS or rate limits."""
+    for attempt in range(3):
+        try:
+            return download_once(region)
+        except HTTPError as exc:
+            if exc.code not in (502, 503, 504) or attempt == 2:
+                raise
+            delay = 30 * (attempt + 1)
+            print(f"{region}: HTTP {exc.code}; retry {attempt+2}/3 in {delay}s", flush=True)
+            exc.close()
+            time.sleep(delay)
 
 @router.get("/api/geography/peaks")
 def peaks(request: APIRequest):

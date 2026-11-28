@@ -1,3 +1,6 @@
 # Security policy
 Status: requirements, not implemented controls.
 Keep credentials out of Git and rotate exposed secrets. Require MFA for maintainers, least privilege, protected main, reviewed PRs, pinned CI dependencies, dependency and secret scanning. TLS only in production. Threat model targeted surveillance, account takeover, malicious uploads and location disclosure. Report vulnerabilities privately using GitHub private vulnerability reporting once enabled; never post sensitive details publicly. Block releases for unresolved critical/high risks; document remediation and retest.
+
+## Local release candidate 0.8.0
+Implemented: loopback binding and trusted hosts, same-origin checks on modifying API requests, Argon2 owner password hashing, separate owner and customer sessions, parameterized SQL, hashed customer tokens, OTP throttling, TLS-verified SMTP, protected local data files and consistent SQLite foreign-key enforcement. These are local controls, not production certification. SMTP credentials remain in a permission-restricted plaintext file; Keychain migration, admin MFA, durable rate limits, HTTPS, dependency and secret scans, third-party map script integrity/privacy review and deployment threat modeling remain open. Do not expose this application publicly or through a proxy.

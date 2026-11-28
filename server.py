@@ -2,6 +2,7 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
 from database import initialize
+from geography import router as geography_router, init_geography
 from admin import router as admin_router
 from account import router as account_router
 from customer import router as customer_router
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 @asynccontextmanager
 async def lifespan(app):
     initialize()
+    init_geography()
     yield
 
 app = FastAPI(lifespan=lifespan, title="KURDWAY", version="0.8.0-rc1", docs_url=None, redoc_url=None, openapi_url=None)
@@ -21,6 +23,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1
 app.include_router(admin_router)
 app.include_router(account_router)
 app.include_router(customer_router)
+app.include_router(geography_router)
 
 @app.get("/api/health")
 def health():

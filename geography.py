@@ -1,0 +1,110 @@
+"""Local geographic catalogue. OSM observations, not field-verified routes."""
+import argparse
+import json
+import math
+import time
+from contextlib import closing
+from urllib.request import Request, urlopen
+from urllib.parse import urlencode
+from database import connect, initialize
+from fastapi import APIRouter, Request as APIRequest, HTTPException
+
+BOXES = {"iq": (34.5,42,37.5,46.5), "ir": (33,44.5,38.5,48.5),
+         "tr": (36.5,38,40.5,45), "sy": (35.5,36,37.5,42.5)}
+LIMIT = 2500
+router = APIRouter()
+
+def init_geography():
+    with closing(connect()) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS geographic_peaks (
+            region TEXT NOT NULL, osm_id INTEGER NOT NULL,
+            latitude REAL NOT NULL, longitude REAL NOT NULL,
+            tags TEXT NOT NULL, fetched_at TEXT NOT NULL,
+            PRIMARY KEY(region, osm_id))""")
+
+def normalize(data, region):
+    if region not in BOXES or data.get("remark"):
+        raise ValueError("Invalid region or incomplete source response")
+    items = data.get("elements")
+    if not isinstance(items, list) or len(items) > LIMIT:
+        raise ValueError("Invalid source response")
+    south, west, north, east = BOXES[region]
+    rows = {}
+    for e in items:
+        if not isinstance(e, dict) or e.get("type") != "node":
+            continue
+        i, lat, lon, tags = (e.get(k) for k in ("id","lat","lon","tags"))
+        if type(i) is not int or not 0 < i < 2**63:
+            continue
+        if not all(type(v) in (int,float) and math.isfinite(v) for v in (lat,lon)):
+            continue
+        if not south <= lat <= north or not west <= lon <= east:
+            continue
+        if not isinstance(tags, dict) or tags.get("natural") != "peak":
+            continue
+        clean = {k: tags[k].strip()[:300] for k in
+                 ("name","name:en","name:ckb","name:ku","alt_name","ele")
+                 if isinstance(tags.get(k),str) and tags[k].strip()}
+        if not any(clean.get(k) for k in ("name","name:en","name:ckb","name:ku")):
+            continue
+        rows[i] = (region,i,lat,lon,json.dumps(clean,ensure_ascii=False))
+    return list(rows.values())
+
+def store(region, data):
+    rows = normalize(data, region)
+    if not rows:
+        raise ValueError("No valid peaks returned; existing records preserved")
+    with closing(connect()) as db, db:
+        db.executemany("""INSERT INTO geographic_peaks VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)
+            ON CONFLICT(region,osm_id) DO UPDATE SET latitude=excluded.latitude,
+            longitude=excluded.longitude,tags=excluded.tags,fetched_at=excluded.fetched_at""", rows)
+    return len(rows)
+
+def download(region):
+    box = ",".join(map(str,BOXES[region]))
+    query = '[out:json][timeout:25];node["natural"="peak"]["name"]('+box+');out 2500;'
+    req = Request("https://overpass-api.de/api/interpreter",
+                  data=urlencode({"data":query}).encode(),
+                  headers={"User-Agent":"KURDWAY-Geographic-Preview/0.1"})
+    with urlopen(req, timeout=45) as response:
+        raw = response.read(12*1024*1024+1)
+    if len(raw) > 12*1024*1024:
+        raise ValueError("Response exceeds size limit")
+    return json.loads(raw)
+
+@router.get("/api/geography/peaks")
+def peaks(request: APIRequest):
+    if not request.client or request.client.host not in ("127.0.0.1","::1"):
+        raise HTTPException(403)
+    with closing(connect()) as db:
+        rows = db.execute("SELECT region,osm_id,latitude,longitude,tags,fetched_at FROM geographic_peaks ORDER BY region,osm_id LIMIT 10000").fetchall()
+    features = [{"type":"Feature","id":f"{r}:{i}",
+        "geometry":{"type":"Point","coordinates":[lon,lat]},
+        "properties":{**json.loads(tags),"region":r,"osm_id":str(i),
+        "source":"OpenStreetMap","verification":"unverified","fetched_at":ts,
+        "source_url":f"https://www.openstreetmap.org/node/{i}"}}
+        for r,i,lat,lon,tags,ts in rows]
+    return {"type":"FeatureCollection","features":features,
+            "attribution":"© OpenStreetMap contributors (ODbL)",
+            "coverage":"Approximate search boxes, not political boundaries; incomplete and unverified."}
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("region",choices=[*BOXES,"all"])
+    args=parser.parse_args()
+    initialize()
+    init_geography()
+    failed=False
+    regions=list(BOXES) if args.region=="all" else [args.region]
+    for idx,region in enumerate(regions):
+        if idx:
+            time.sleep(10)
+        try:
+            print(f"{region}: {store(region,download(region))} peaks saved",flush=True)
+        except Exception as exc:
+            failed=True
+            print(f"{region}: import failed; existing data preserved: {exc}",flush=True)
+    return int(failed)
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,2 +1,5 @@
 # Authorized defensive security testing
 Test only owned or explicitly authorized systems, preferably staging with synthetic accounts and data. Check access control, input validation, upload limits and content types, session security, dependencies, secrets, rate limits and backup recovery. No testing of third-party services without permission. Record scope, evidence without personal data, severity, remediation and retest. Report privately.
+
+## QA evidence (November 2026)
+Scope: owned loopback development app with synthetic accounts and simulated SMTP. Owner-reported pytest at 417c53e: 5 passed, one existing Starlette deprecation warning. Tests cover authorization, cross-account deletion, session revocation, OTP replay/expiry/guess limits, SMTP failure and concurrency, and snapshot integrity. Manual Safari acceptance covers map loading, three languages, language persistence, theme and opening the account page. These are bounded checks, not a penetration test. Dependency vulnerability scanning, historical secret review, production threat review, media/GPX browser edge cases and live SMTP retesting remain open.

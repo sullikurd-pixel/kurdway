@@ -1,11 +1,10 @@
 'use strict';
 const by=id=>document.getElementById(id);
-const boxes={iq:[34.5,42,37.5,46.5],ir:[33,44.5,38.5,48.5],tr:[36.5,38,40.5,45],sy:[35.5,36,37.5,42.5]};
-const words={en:['Explore mountains','Search peaks','Region','Load mapped peaks for region'],ckb:['چیاکان بدۆزەرەوە','گەڕان بۆ لووتکە','ناوچە','لووتکەکانی ناوچە باربکە'],ku:['Çiyayan keşif bike','Li lûtkeyan bigere','Herêm','Lûtkeyên herêmê bar bike']};
+const words={en:['Explore mountains','Search peaks','Region','Refresh saved peaks'],ckb:['چیاکان بدۆزەرەوە','گەڕان بۆ لووتکە','ناوچە','لووتکە پاشەکەوتکراوەکان نوێ بکەوە'],ku:['Çiyayan keşif bike','Li lûtkeyan bigere','Herêm','Lûtkeyên tomarkirî nû bike']};
 let map,features=[],busy=false,ready=false;
 const status=t=>by('status').textContent=t;
-function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||'Unnamed peak';}
-function render(){const q=by('search').value.trim().toLocaleLowerCase(),region=by('region').value;const list=features.filter(f=>(region==='all'||f.properties.region===region)&&Object.values(f.properties).some(v=>String(v).toLocaleLowerCase().includes(q)));by('count').textContent=list.length+' mapped peaks · not field verified';by('peaks').replaceChildren();for(const f of list.slice(0,300)){const b=document.createElement('button');b.textContent=name(f);const s=document.createElement('small');s.textContent=(f.properties.ele?f.properties.ele+' m · ':'')+'OSM · '+f.properties.region;b.append(s);b.onclick=()=>{if(!ready)return;map.flyTo({center:f.geometry.coordinates,zoom:12,pitch:map.getTerrain()?55:0});};by('peaks').append(b);}if(ready){map.getSource('peaks').setData({type:'FeatureCollection',features:list});map.setLayoutProperty('peak-labels','text-field',['coalesce',['get','name:'+by('language').value],['get','name']]);}}
+function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||p['name:ckb']||p['name:ku']||'Unnamed peak';}
+function render(){const q=by('search').value.trim().toLocaleLowerCase(),region=by('region').value;const list=features.filter(f=>(region==='all'||f.properties.region===region)&&Object.values(f.properties).some(v=>String(v).toLocaleLowerCase().includes(q)));by('count').textContent=list.length+' regional records · not field verified';by('peaks').replaceChildren();for(const f of list.slice(0,300)){const b=document.createElement('button');b.textContent=name(f);const s=document.createElement('small');s.textContent=(f.properties.ele?f.properties.ele+' · ':'')+'OSM · '+f.properties.region;b.append(s);b.onclick=()=>{if(!ready)return;map.flyTo({center:f.geometry.coordinates,zoom:12,pitch:map.getTerrain()?55:0});};by('peaks').append(b);}if(ready){map.getSource('peaks').setData({type:'FeatureCollection',features:list});map.setLayoutProperty('peak-labels','text-field',['coalesce',['get','name:'+by('language').value],['get','name'],['get','name:en'],['get','name:ckb'],['get','name:ku'],'']);}}
 function language(){const l=by('language').value;document.documentElement.lang=l;document.documentElement.dir=l==='ckb'?'rtl':'ltr';['heading','searchLabel','regionLabel','import'].forEach((id,i)=>by(id).textContent=words[l][i]);try{localStorage.setItem('kurdway-language',l);}catch(e){}render();}
 try{const l=localStorage.getItem('kurdway-language');if(words[l])by('language').value=l;}catch(e){}
 by('language').onchange=language;by('search').oninput=render;by('region').onchange=render;
@@ -15,5 +14,20 @@ setTimeout(()=>{if(!ready)status('3D map did not become ready. Check WebGL and n
 by('flat').onclick=()=>{map.setTerrain(null);map.setLayoutProperty('kw-hillshade','visibility','none');map.easeTo({pitch:0,bearing:0});};
 by('terrain').onclick=()=>{try{map.setTerrain({source:'elevation',exaggeration:1});map.setLayoutProperty('kw-hillshade','visibility','visible');const c=map.getCenter();map.flyTo({center:map.getZoom()<10?[44.86,36.73]:[c.lng,c.lat],pitch:65,bearing:25,zoom:Math.max(map.getZoom(),11)});status('3D terrain requested; checking elevation data…');map.once('idle',()=>{if(!map.getTerrain())return;const h=map.queryTerrainElevation(map.getCenter());status(Number.isFinite(h)?'3D elevation available at map center: '+Math.round(h)+' m (DEM estimate).':'Elevation unavailable at map center.');});}catch(e){status('3D error: '+e.message);}};
 by('reset').onclick=()=>map.flyTo({center:[43.5,36.4],zoom:6,pitch:0,bearing:0});
-by('import').onclick=async()=>{if(busy)return;const region=by('region').value;if(!boxes[region]){status('Select one region before loading peaks.');return;}busy=true;by('import').disabled=true;status('Requesting public OpenStreetMap peak data…');const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),40000);try{const query='[out:json][timeout:25];node["natural"="peak"]["name"]('+boxes[region].join(',')+');out 2500;';const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:controller.signal});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json();if(data.remark)throw Error('Incomplete source response');const incoming=[];for(const e of data.elements||[]){if(!Number.isFinite(e.lat)||!Number.isFinite(e.lon)||Math.abs(e.lat)>90||Math.abs(e.lon)>180||!e.tags?.name)continue;const p={region,osm_id:String(e.id),name:String(e.tags.name)};for(const k of ['name:en','name:ckb','name:ku','ele'])if(e.tags[k])p[k]=String(e.tags[k]);incoming.push({type:'Feature',id:e.id,geometry:{type:'Point',coordinates:[e.lon,e.lat]},properties:p});}features=features.filter(f=>f.properties.region!==region).concat(incoming);render();status(incoming.length+' mapped peaks loaded (maximum 2500 per request). Boundaries are search boxes, not political borders. OSM data may be incomplete.');}catch(e){status('Peak data unavailable: '+e.message+'. Try again later.');}finally{clearTimeout(timer);busy=false;by('import').disabled=false;}};
+async function loadCatalogue(){
+ if(busy)return;
+ busy=true;by('import').disabled=true;
+ try{
+ const res=await fetch('/api/geography/peaks',{cache:'no-store'});
+ if(!res.ok)throw Error('HTTP '+res.status);
+ const data=await res.json();
+ if(data.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error('Invalid catalogue');
+ features=data.features;
+ render();
+ by('catalogueStatus').textContent=features.length?features.length+' stored OSM records · approximate search regions · unverified':'Catalogue empty. Run the local geography importer first.';
+ }catch(e){by('catalogueStatus').textContent='Catalogue unavailable: '+e.message;}
+ finally{busy=false;by('import').disabled=false;}
+}
+by('import').onclick=loadCatalogue;
 language();
+loadCatalogue();

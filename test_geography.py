@@ -17,3 +17,29 @@ def test_reject_incomplete():
 
 def test_invalid_coordinates():
     assert normalize({"elements":[peak(1,float("nan"),44.8),peak(2,True,44.8)]},"iq")==[]
+
+
+def test_gateway_retry(monkeypatch):
+    import geography
+    from urllib.error import HTTPError
+    calls, delays = [], []
+    def mock(region):
+        calls.append(region)
+        if len(calls) == 1:
+            raise HTTPError("https://example.com", 502, "gateway", {}, None)
+        return {"elements":[peak()]}
+    monkeypatch.setattr(geography, "download_once", mock)
+    monkeypatch.setattr(geography.time, "sleep", delays.append)
+    assert geography.download("iq")["elements"]
+    assert calls == ["iq","iq"]
+    assert delays == [30]
+
+def test_rate_limit_not_retried(monkeypatch):
+    import geography
+    from urllib.error import HTTPError
+    def mock(region):
+        raise HTTPError("https://example.com",429,"rate limit",{},None)
+    monkeypatch.setattr(geography,"download_once",mock)
+    monkeypatch.setattr(geography.time,"sleep",lambda _: pytest.fail("unexpected retry"))
+    with pytest.raises(HTTPError):
+        geography.download("iq")

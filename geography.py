@@ -3,6 +3,8 @@ import argparse
 import json
 import math
 import time
+import ssl
+import certifi
 from contextlib import closing
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
@@ -66,7 +68,7 @@ def download(region):
     req = Request("https://overpass-api.de/api/interpreter",
                   data=urlencode({"data":query}).encode(),
                   headers={"User-Agent":"KURDWAY-Geographic-Preview/0.1"})
-    with urlopen(req, timeout=45) as response:
+    with urlopen(req, timeout=45, context=ssl.create_default_context(cafile=certifi.where())) as response:
         raw = response.read(12*1024*1024+1)
     if len(raw) > 12*1024*1024:
         raise ValueError("Response exceeds size limit")

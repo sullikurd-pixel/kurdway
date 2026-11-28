@@ -63,8 +63,8 @@ def store(region, data):
             longitude=excluded.longitude,tags=excluded.tags,fetched_at=excluded.fetched_at""", rows)
     return len(rows)
 
-def download_once(region):
-    box = ",".join(map(str,BOXES[region]))
+def download_once(region, bounds=None):
+    box = ",".join(map(str,bounds or BOXES[region]))
     query = '[out:json][timeout:25];node["natural"="peak"]["name"]('+box+');out 2500;'
     req = Request("https://overpass-api.de/api/interpreter",
                   data=urlencode({"data":query}).encode(),
@@ -75,11 +75,11 @@ def download_once(region):
         raise ValueError("Response exceeds size limit")
     return json.loads(raw)
 
-def download(region):
+def download(region, bounds=None):
     """Retry temporary gateway failures, without bypassing TLS or rate limits."""
     for attempt in range(3):
         try:
-            return download_once(region)
+            return download_once(region) if bounds is None else download_once(region, bounds)
         except HTTPError as exc:
             if exc.code not in (502, 503, 504) or attempt == 2:
                 raise
@@ -87,6 +87,43 @@ def download(region):
             print(f"{region}: HTTP {exc.code}; retry {attempt+2}/3 in {delay}s", flush=True)
             exc.close()
             time.sleep(delay)
+        except TimeoutError:
+            if attempt == 2:
+                raise
+            delay = 30 * (attempt + 1)
+            print(f"{region}: read timeout; retry {attempt+2}/3 in {delay}s", flush=True)
+            time.sleep(delay)
+
+def subregions(region):
+    south,west,north,east = BOXES[region]
+    midlat,midlon = (south+north)/2,(west+east)/2
+    return [(s,w,n,e) for s,n in ((south,midlat),(midlat,north))
+            for w,e in ((west,midlon),(midlon,east))]
+
+def import_tiles(region):
+    failed = False
+    for i,bounds in enumerate(subregions(region),1):
+        if i > 1:
+            time.sleep(15)
+        print(f"{region}: tile {i}/4",flush=True)
+        try:
+            data = download(region,bounds)
+            rows = normalize(data,region)
+            if len(data["elements"]) >= LIMIT:
+                raise ValueError("Tile hit query limit; further subdivision required")
+            if rows:
+                print(f"{region}: tile {i}: {store(region,data)} records saved",flush=True)
+            else:
+                print(f"{region}: tile {i}: no valid named peaks",flush=True)
+        except HTTPError as exc:
+            failed = True
+            print(f"{region}: tile {i} failed: {exc}",flush=True)
+            if exc.code == 429:
+                raise
+        except Exception as exc:
+            failed = True
+            print(f"{region}: tile {i} failed; existing records preserved: {exc}",flush=True)
+    return not failed
 
 @router.get("/api/geography/peaks")
 def peaks(request: APIRequest):
@@ -107,6 +144,7 @@ def peaks(request: APIRequest):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("region",choices=[*BOXES,"all"])
+    parser.add_argument("--tiles",action="store_true",help="Import four smaller search boxes per region")
     args=parser.parse_args()
     initialize()
     init_geography()
@@ -116,10 +154,15 @@ def main():
         if idx:
             time.sleep(10)
         try:
-            print(f"{region}: {store(region,download(region))} peaks saved",flush=True)
+            if args.tiles:
+                failed = not import_tiles(region) or failed
+            else:
+                print(f"{region}: {store(region,download(region))} peaks saved",flush=True)
         except Exception as exc:
             failed=True
             print(f"{region}: import failed; existing data preserved: {exc}",flush=True)
+            if isinstance(exc, HTTPError) and exc.code == 429:
+                break
     return int(failed)
 
 if __name__ == "__main__":

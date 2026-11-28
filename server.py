@@ -30,6 +30,10 @@ def health():
 def home():
     return asset("index.html")
 
+@app.get("/maps")
+def maps():
+    return asset("maps.html")
+
 @app.get("/brand-logo")
 def brand_logo():
     logo=Path.home()/".kurdway"/"brand-logo.jpg"
@@ -43,7 +47,7 @@ def favicon():
 
 @app.get("/{name}")
 def asset(name: str):
-    if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js"}:
+    if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js", "maps.html", "maps.css", "maps.js"}:
         raise HTTPException(status_code=404)
     path = ROOT / name
     if not path.is_file() or path.is_symlink():

@@ -1,6 +1,6 @@
 'use strict';
 // Only the public map shell. Never intercept account, API or third-party traffic.
-const CACHE='kurdway-map-shell-v2';
+const CACHE='kurdway-map-shell-v3';
 const SHELL=['/maps','/maps.css','/maps.js','/maps-ui.js','/maps.webmanifest','/favicon.svg'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);

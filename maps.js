@@ -22,7 +22,7 @@ const activityHelp={all:'Explore mapped places and trails.',mountain:'Mountain p
 document.querySelectorAll('[data-activity]').forEach(b=>b.onclick=()=>{
  outdoorActivity=b.dataset.activity;
  document.querySelectorAll('[data-activity]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
- by('activityStatus').textContent=activityHelp[outdoorActivity];
+ by('activityStatus').textContent=activityHelp[outdoorActivity];if(by('activityChoice'))by('activityChoice').value=outdoorActivity;
  applyActivity();openPanel(null);by('activityHint').textContent=activityHelp[outdoorActivity];
 });
 function showOutdoorFeature(f,kind){

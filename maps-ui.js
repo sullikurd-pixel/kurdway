@@ -8,6 +8,7 @@
  try{localStorage.setItem('kurdway-map-theme',choice);}catch(e){}
  }
  try{const saved=localStorage.getItem('kurdway-map-theme');if(['system','light','dark'].includes(saved))theme.value=saved;}catch(e){}
+ document.getElementById('closeLayers').onclick=()=>openPanel(null);
  theme.addEventListener('change',()=>{apply();openPanel(null);});
  for(const id of ['flat','relief','terrain','reset','fullscreen'])document.getElementById(id).addEventListener('click',()=>openPanel(null));
  if(media.addEventListener)media.addEventListener('change',apply);

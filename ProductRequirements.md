@@ -106,3 +106,12 @@ Maintain MapLibre GL JS as the current web renderer; evaluate native SDK compati
 - Explicit user-initiated native dialer or tel link, optional SMS composer and coordinate sharing with preview; no automatic calls or messages and no claim of direct dispatch integration without a verified formal agreement. Calls/SMS depend on available networks, device support and local rules. Never imply rescue is guaranteed.
 - Show nearest appropriate verified facilities without claiming live availability. No unverified routing through conflict zones, borders or minefields. Verify regional emergency numbers and public rescue contacts with authoritative sources before enabling each region.
 - Acceptance: offline directory, inaccurate GPS, jurisdiction boundaries, stale records, permission denial, no network, accessible SOS controls, native dialer behavior and privacy. Use mocked contacts for automated tests only; never place real emergency calls during testing.
+
+## Approved master scope
+Retain existing features and deliver incrementally on feature branches, with no main merge before owner acceptance. No mock data in production, no inactive feature presented as working.
+- Navigation, offline maps and peaks, weather and verified hazards, SOS and emergency service contacts, Discover and heritage, GPS/pause/summit/return, Live Tracking, HealthKit/Health Connect, AR peak recognition, trip journal/3D replay, KURDWAY AI, community/local guides, security/privacy.
+- Live Tracking: explicit opt-in, revocable expiring share links, access control, last-fix age/accuracy, no background upload by default; no guaranteed emergency monitoring.
+- Journal/replay: private local tracks first, explicit export or sync, preserve gaps and timestamps, no invented locations or elevations. AR: accuracy and visibility uncertainty, native device testing.
+- AI: independent of SULLI AI; retrieval from licensed, reviewed sources, citations and freshness, no fabricated trails or emergency advice, no private health/location data sent to external models without explicit consent.
+- Guides and community: verified identities where appropriate, moderation, reporting, access permissions, no public disclosure of private contacts or sensitive heritage locations.
+- Privacy center: consent, export, deletion, retention, session revocation, audit controls; privacy review before public release. Hosting remains deferred.

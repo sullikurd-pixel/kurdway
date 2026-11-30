@@ -13,23 +13,23 @@ const words={en:['Explore mountains','Search peaks','Region','Refresh saved peak
 let map,features=[],busy=false,ready=false;
 let topoActive=false;
 let outdoorActivity='all';
-const activityLayers={mountain:['kw-source-peaks','kw-source-peak-names','peak-clusters','cluster-count','peak-fallback','peak-dots','peak-labels'],hiking:['kw-walking-paths','kw-path-names'],cycling:['kw-cycleways'],camping:['kw-camps']};
+const activityLayers={mountain:['kw-source-peaks','kw-source-peak-names','peak-clusters','cluster-count','peak-fallback','peak-dots','peak-labels'],hiking:['kw-walking-paths','kw-path-names'],cycling:['kw-cycleways'],camping:['kw-camps'],heritage:['kw-heritage','kw-heritage-names'],family:['kw-family','kw-family-names']};
 function applyActivity(){
  if(!ready)return;
  for(const [kind,ids] of Object.entries(activityLayers))for(const id of ids)if(map.getLayer(id))map.setLayoutProperty(id,'visibility',outdoorActivity==='all'||outdoorActivity===kind?'visible':'none');
 }
-const activityHelp={all:'Explore mapped places and trails.',mountain:'Mountain points are not verified hiking routes.',hiking:'Mapped paths and tracks; access and difficulty unknown.',camping:'Mapped campsites only. Permission and conditions unknown.',cycling:'Mapped cycleways only; bicycle routing is not available.'};
+const activityHelp={all:'Explore mapped places and trails.',mountain:'Mountain points are not verified hiking routes.',hiking:'Mapped paths and tracks; access and difficulty unknown.',camping:'Mapped campsites only. Permission and conditions unknown.',cycling:'Mapped cycleways only; bicycle routing is not available.',heritage:'Mapped cultural attractions. Access and opening hours may be unknown.',family:'Mapped picnic and recreation places. Family suitability is not verified.'};
 document.querySelectorAll('[data-activity]').forEach(b=>b.onclick=()=>{
  outdoorActivity=b.dataset.activity;
  document.querySelectorAll('[data-activity]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
  by('activityStatus').textContent=activityHelp[outdoorActivity];
- applyActivity();openPanel(null);
+ applyActivity();openPanel(null);by('activityHint').textContent=activityHelp[outdoorActivity];
 });
 function showOutdoorFeature(f,kind){
  const p=f.properties||{},panel=by('profile');
  panel.replaceChildren();
  const title=document.createElement('h2');title.textContent=p['name:'+by('language').value]||p.name||p['name:en']||kind;panel.append(title);
- for(const [label,value] of [['Type',kind],['Elevation',p.ele],['Surface',p.surface],['Access',p.access],['Difficulty',p.sac_scale],['Source','OpenStreetMap vector map; not field verified']]){
+ for(const [label,value] of [['Type',kind],['Elevation',p.ele],['Surface',p.surface],['Access',p.access],['Difficulty',p.sac_scale],['Opening hours',p.opening_hours],['Toilets',p.toilets],['Wheelchair access',p.wheelchair],['Coordinates',f.geometry?.type==='Point'?f.geometry.coordinates.map(n=>Number(n).toFixed(5)).reverse().join(', '):null],['Source','OpenStreetMap vector map; not field verified']]){
  const row=document.createElement('p');row.textContent=label+': '+(value??'Unknown');panel.append(row);
  }
  panel.hidden=false;openPanel('explorePanel');panel.scrollIntoView({block:'nearest'});
@@ -47,13 +47,20 @@ function addOutdoorDetails(){
  add({id:'kw-cycleways',type:'line','source-layer':'transportation',minzoom:11,filter:['==',['get','subclass'],'cycleway'],paint:{'line-color':'#087b86','line-width':width,'line-dasharray':[3,1]}},before);
  add({id:'kw-source-peaks',type:'circle','source-layer':'mountain_peak',minzoom:8,paint:{'circle-radius':3,'circle-color':'#774b32','circle-stroke-color':'#fff','circle-stroke-width':1}});
  add({id:'kw-camps',type:'circle','source-layer':'poi',minzoom:10,filter:['any',['==',['get','class'],'camp_site'],['==',['get','subclass'],'camp_site']],paint:{'circle-radius':6,'circle-color':'#bd762c','circle-stroke-color':'white','circle-stroke-width':2}});
- for(const [id,kind] of [['kw-source-peaks','Mountain'],['kw-camps','Campsite'],['kw-walking-paths','Mapped trail'],['kw-cycleways','Mapped cycleway']]){
+ const poiFilter=values=>['any',['in',['get','class'],['literal',values]],['in',['get','subclass'],['literal',values]]];
+ const heritageFilter=poiFilter(['castle','ruins','monument','memorial','museum','archaeological_site']);
+ const familyFilter=poiFilter(['picnic_site','picnic_table','park','playground','viewpoint']);
+ add({id:'kw-heritage',type:'circle','source-layer':'poi',minzoom:10,filter:heritageFilter,paint:{'circle-radius':6,'circle-color':'#7355a0','circle-stroke-color':'white','circle-stroke-width':2}});
+ add({id:'kw-family',type:'circle','source-layer':'poi',minzoom:10,filter:familyFilter,paint:{'circle-radius':6,'circle-color':'#27814e','circle-stroke-color':'white','circle-stroke-width':2}});
+ for(const [id,kind] of [['kw-heritage','Heritage place'],['kw-family','Recreation place'],['kw-source-peaks','Mountain'],['kw-camps','Campsite'],['kw-walking-paths','Mapped trail'],['kw-cycleways','Mapped cycleway']]){
  map.on('click',id,e=>{if(e.features?.length)showOutdoorFeature(e.features[0],kind);});
  }
  if(!font)return;
  const labels=(id,layer,minzoom,filter,field,placement='point')=>add({id,type:'symbol','source-layer':layer,minzoom,filter,layout:{'symbol-placement':placement,'text-font':font,'text-field':field,'text-size':['interpolate',['linear'],['zoom'],8,11,16,14],'text-padding':2},paint:{'text-color':'#493624','text-halo-color':'#fff','text-halo-width':1.5}});
  labels('kw-source-peak-names','mountain_peak',9,['!=',named,''],['concat',named,['case',['has','ele'],['concat',' · ',['to-string',['get','ele']],' m'],'']]);
  labels('kw-path-names','transportation_name',13,['all',['in',['get','class'],['literal',['path','track']]],['!=',named,'']],named,'line');
+ labels('kw-heritage-names','poi',12,['all',heritageFilter,['!=',named,'']],named);
+ labels('kw-family-names','poi',12,['all',familyFilter,['!=',named,'']],named);
  labels('kw-outdoor-poi-names','poi',13,['all',['in',['get','class'],['literal',['camp_site','viewpoint','attraction','shelter','drinking_water','spring','picnic_site','alpine_hut','wilderness_hut','waterfall']]],['!=',named,'']],named);
 }
 

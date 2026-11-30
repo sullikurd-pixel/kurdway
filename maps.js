@@ -70,7 +70,11 @@ function mountainPhoto(panel,p){
  const art=document.createElement('div');art.className='photo-placeholder';art.setAttribute('aria-hidden','true');art.textContent='⛰';box.append(art);
  if(file&&file.length<=240&&!/[\/\\?#<>]/.test(file)&&/\.(jpe?g|png|webp)$/i.test(file)){
  const link=document.createElement('a');link.href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View summit photo and license on Wikimedia Commons';
- note.textContent='Source-linked photo available. Open the source to see the image and attribution.';box.append(note,link);
+ const img=document.createElement('img');img.className='summit-photo';img.alt='Source-linked place photograph';img.referrerPolicy='no-referrer';img.loading='lazy';img.hidden=true;
+ img.onload=()=>{art.hidden=true;img.hidden=false;note.textContent='Photo linked by OpenStreetMap. See source for author and license.';};
+ img.onerror=()=>{img.hidden=true;art.hidden=false;note.textContent='Photo could not load. Open the source below.';};
+ img.src='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file)+'?width=640';
+ box.append(img);note.textContent='Loading source-linked photo…';box.append(note,link);
  }else{note.textContent='Photo not available yet.';box.append(note);}
  panel.append(box);
 }
@@ -174,12 +178,12 @@ function tripClock(now=performance.now()){
 function duration(ms){const s=Math.floor(ms/1000);return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':');}
 function updateTrip(){
  const t=tripClock();
- by('tripTime').textContent='Active '+duration(t.active)+' · Paused '+duration(t.pause)+' · Total '+duration(t.total)+' · '+(tripStart===null?'Ready':tripEnd!==null?'Finished':activeSince===null?'Paused':tripLeg);
+ by('tripTime').textContent='Active '+duration(t.active)+' · Paused '+duration(t.pause)+' · Total '+duration(t.total)+' · '+(tripStart===null?'Ready':tripEnd!==null?'Finished':activeSince===null?(gpsWatch!==null?'Waiting for GPS':'Paused'):tripLeg);
  by('gpsPause').disabled=gpsWatch===null;
  by('gpsResume').disabled=gpsWatch!==null||tripStart===null||tripEnd!==null;
  by('gpsReturn').disabled=tripStart===null||tripEnd!==null||tripLeg==='returning';
  by('gpsStop').disabled=tripStart===null||tripEnd!==null;
- by('gpsStart').disabled=!gpsAllowed()||tripStart!==null;by('quickStart').textContent=tripStart===null?'▶ Start trip':tripEnd!==null?'Trip finished':gpsWatch!==null?'● Recording':'▶ Resume trip';
+ by('gpsStart').disabled=!gpsAllowed()||tripStart!==null;by('quickStart').textContent=tripStart===null?'▶ Start trip':tripEnd!==null?'Trip finished':gpsWatch!==null?(activeSince===null?'Waiting for GPS…':'● Recording'):'▶ Resume trip';
 }
 
 // Opt-in reload recovery in this browser tab; never sent to the server.
@@ -239,11 +243,11 @@ function beginWatch(){
  map.getSource('kw-track').setData(trackFeatures());
  }catch(e){console.warn('Track display unavailable');}}
  gpsStatus(gpsPoints.length+' local fixes · accuracy '+Math.round(accuracy)+' m · '+new Date(pos.timestamp).toLocaleTimeString());
- },err=>{if(generation!==gpsGeneration)return;pauseGPS();gpsStatus('Location unavailable. Recording paused; check permissions and resume.');},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+ },err=>{if(generation!==gpsGeneration)return;pauseGPS();if(!gpsPoints.length){tripStart=null;tripEnd=null;activeMs=0;segment=0;updateTrip();}gpsStatus(err.code===1?'Location permission denied. Allow location for this website in Safari Settings → Websites → Location, then tap Start.':err.code===3?'GPS timed out. Try outdoors or check Mac Location Services, then tap Start or Resume.':'Location unavailable. Check device Location Services and retry.');},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
  updateTrip();
  }catch(e){pauseGPS();gpsStatus('Location could not start.');}
 }
-function startGPS(){if(tripStart!==null||!gpsAllowed())return;tripStart=performance.now();tripEnd=null;beginWatch();}
+function startGPS(){if(!gpsAllowed()){gpsStatus('GPS unavailable: enable Location Services and use a secure connection.');return;}if(tripStart!==null)return;tripStart=performance.now();tripEnd=null;beginWatch();}
 function resumeGPS(){if(tripStart===null||tripEnd!==null||gpsWatch!==null||!gpsAllowed())return;segment++;beginWatch();}
 function startReturn(){if(tripStart===null||tripEnd!==null||tripLeg==='returning')return;tripLeg='returning';segment++;updateTrip();gpsStatus('Return leg selected. This records your trip, not turn-by-turn navigation.');}
 function exportGPS(){
@@ -251,7 +255,7 @@ function exportGPS(){
  const t=tripClock();const data={type:'FeatureCollection',trip:{active_ms:Math.round(t.active),elapsed_ms:Math.round(t.total),paused_ms:Math.round(t.pause)},features:gpsPoints.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.longitude,p.latitude]},properties:{accuracy:p.accuracy,time:new Date(p.time).toISOString(),segment:p.segment,leg:p.leg}}))};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/geo+json'}));const a=document.createElement('a');a.href=url;a.download='kurdway-private-track.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-by('quickStart').onclick=()=>{openPanel('gpsPanel');if(tripStart===null&&gpsAllowed())startGPS();else if(tripStart!==null&&tripEnd===null&&gpsWatch===null)resumeGPS();};by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
+by('quickStart').onclick=()=>{openPanel('gpsPanel');if(!gpsAllowed()){gpsStatus('Location unavailable in this browser. Check Location Services and website permissions.');return;}if(tripStart===null)startGPS();else if(tripEnd!==null)gpsStatus('Trip finished. Export your track before clearing it to start a new trip.');else if(gpsWatch===null)resumeGPS();};by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
 window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)pauseGPS();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!==null)pauseGPS();});
 restoreRecovery();setInterval(updateTrip,1000);updateTrip();

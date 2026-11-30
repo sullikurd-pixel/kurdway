@@ -38,7 +38,25 @@ function addPlanAction(panel,f){
  if(f.geometry?.type!=='Point')return;
  const b=document.createElement('button');b.textContent='Add to trip plan';b.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:plan-place',{detail:f.geometry.coordinates.slice()}));panel.append(b);
 }
+function mountainPhoto(panel,p){
+ const raw=String(p.wikimedia_commons||'');
+ const file=raw.startsWith('File:')?raw.slice(5):'';
+ const box=document.createElement('div');box.className='mountain-photo';
+ const note=document.createElement('p');
+ if(file&&file.length<=240&&!/[\/\\?#<>]/.test(file)&&/\.(jpe?g|png|webp)$/i.test(file)){
+ const link=document.createElement('a');link.href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View summit photo and license on Wikimedia Commons';
+ note.textContent='Source-linked photo available. Open the source to see the image and attribution.';box.append(note,link);
+ }else{note.textContent='No documented summit photo available yet.';box.append(note);}
+ panel.append(box);
+}
 function showOutdoorFeature(f,kind){
+ if(kind==='Mountain'&&f.geometry?.type==='Point'){
+ const c=f.geometry.coordinates,p=f.properties||{};
+ const match=features.find(x=>x.geometry?.type==='Point'&&Math.abs(x.geometry.coordinates[0]-c[0])<0.00015&&Math.abs(x.geometry.coordinates[1]-c[1])<0.00015&&[p.name,p['name:en']].filter(Boolean).some(n=>Object.values(x.properties).includes(n)));
+ if(match){openPanel('explorePanel');showProfile(match);return;}
+ const properties={...p,ele:p.ele??p.elevation??p.height};
+ openPanel('explorePanel');showProfile({...f,properties});return;
+ }
  const p=f.properties||{},panel=by('profile');
  panel.replaceChildren();
  const title=document.createElement('h2');title.textContent=p['name:'+by('language').value]||p.name||p['name:en']||kind;panel.append(title);
@@ -136,7 +154,7 @@ function updateTrip(){
  by('gpsResume').disabled=gpsWatch!==null||tripStart===null||tripEnd!==null;
  by('gpsReturn').disabled=tripStart===null||tripEnd!==null||tripLeg==='returning';
  by('gpsStop').disabled=tripStart===null||tripEnd!==null;
- by('gpsStart').disabled=!gpsAllowed()||tripStart!==null;
+ by('gpsStart').disabled=!gpsAllowed()||tripStart!==null;by('quickStart').textContent=tripStart===null?'▶ Start trip':tripEnd!==null?'Trip finished':gpsWatch!==null?'● Recording':'▶ Resume trip';
 }
 
 // Opt-in reload recovery in this browser tab; never sent to the server.
@@ -208,7 +226,7 @@ function exportGPS(){
  const t=tripClock();const data={type:'FeatureCollection',trip:{active_ms:Math.round(t.active),elapsed_ms:Math.round(t.total),paused_ms:Math.round(t.pause)},features:gpsPoints.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.longitude,p.latitude]},properties:{accuracy:p.accuracy,time:new Date(p.time).toISOString(),segment:p.segment,leg:p.leg}}))};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/geo+json'}));const a=document.createElement('a');a.href=url;a.download='kurdway-private-track.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
+by('quickStart').onclick=()=>{openPanel('gpsPanel');if(tripStart===null&&gpsAllowed())startGPS();else if(tripStart!==null&&tripEnd===null&&gpsWatch===null)resumeGPS();};by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
 window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)pauseGPS();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!==null)pauseGPS();});
 restoreRecovery();setInterval(updateTrip,1000);updateTrip();
@@ -218,12 +236,12 @@ function showProfile(f){
  selectPlace(f,name(f));
  const p=f.properties, panel=by('profile');
  panel.replaceChildren();
- const h=document.createElement('h2');h.textContent=name(f);panel.append(h);
- for(const [label,value] of [['Elevation (OSM)',p.ele||'Unknown'],['Sorani',p['name:ckb']||'Not recorded'],['Kurmanji',p['name:ku']||'Not recorded'],['Coordinates',f.geometry.coordinates.slice().reverse().map(n=>Number(n).toFixed(5)).join(', ')],['Verification','Not field verified']]){
- const line=document.createElement('p');line.textContent=label+': '+value;panel.append(line);
+ const h=document.createElement('h2');h.textContent=name(f);panel.append(h);mountainPhoto(panel,p);
+ for(const [label,value] of [['Elevation (OSM)',p.ele?String(p.ele).replace(/\\s*m$/i,'')+' m':'Not documented'],['Sorani',p['name:ckb']||'Not recorded'],['Kurmanji',p['name:ku']||'Not recorded'],['Coordinates',f.geometry.coordinates.slice().reverse().map(n=>Number(n).toFixed(5)).join(', ')],['Verification','Not field verified']]){
+ if(value==='Not recorded')continue;const line=document.createElement('p');line.textContent=label+': '+value;panel.append(line);
  }
  if(/^\d+$/.test(p.osm_id||'')){const a=document.createElement('a');a.href='https://www.openstreetmap.org/node/'+p.osm_id;a.textContent='OpenStreetMap source';a.target='_blank';a.rel='noopener noreferrer';panel.append(a);}
- addPlanAction(panel,f);panel.hidden=false;panel.scrollIntoView({block:'nearest'});
+ if(p.description){const d=document.createElement('p');d.textContent=p.description;panel.append(d);}addPlanAction(panel,f);panel.hidden=false;panel.scrollIntoView({block:'start'});
  const weatherButton=document.createElement('button');weatherButton.textContent='Mountain forecast';
  const weatherResult=document.createElement('div');weatherResult.setAttribute('role','status');
  panel.append(weatherButton,weatherResult);

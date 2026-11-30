@@ -33,3 +33,10 @@ def test_file_import_rejects_empty_before_writing(tmp_path, monkeypatch):
     monkeypatch.setattr(places,"initialize",lambda: pytest.fail("must not write invalid import"))
     with pytest.raises(ValueError):
         places.import_file(source,"iq")
+
+
+def test_download_bounds_before_network(monkeypatch):
+    import places_catalogue as places
+    monkeypatch.setattr(places,"urlopen",lambda *a,**k: pytest.fail("invalid bounds must not reach network"))
+    for bounds in [(0,0,1,1),(35,43,36,44),(36,44,35,44.1)]:
+        with pytest.raises(ValueError): places.download_area("iq",bounds)

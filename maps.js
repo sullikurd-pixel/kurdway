@@ -67,6 +67,23 @@ function showProfile(f){
  }
  if(/^\d+$/.test(p.osm_id||'')){const a=document.createElement('a');a.href='https://www.openstreetmap.org/node/'+p.osm_id;a.textContent='OpenStreetMap source';a.target='_blank';a.rel='noopener noreferrer';panel.append(a);}
  panel.hidden=false;
+ const weatherButton=document.createElement('button');weatherButton.textContent='Mountain forecast';
+ const weatherResult=document.createElement('div');weatherResult.setAttribute('role','status');
+ panel.append(weatherButton,weatherResult);
+ weatherButton.onclick=async()=>{
+ weatherButton.disabled=true;weatherResult.textContent='Loading forecast…';
+ try{
+ const [lon,lat]=f.geometry.coordinates;
+ const response=await fetch('/api/weather?'+new URLSearchParams({lat:String(lat),lon:String(lon)}),{cache:'no-store'});
+ if(!response.ok)throw Error('Forecast unavailable');
+ const data=await response.json();weatherResult.replaceChildren();
+ const add=t=>{const p=document.createElement('p');p.textContent=t;weatherResult.append(p);};
+ add('MET Norway · model updated '+new Date(data.model_updated_at).toLocaleString());
+ add('Forecast only. Summit conditions may differ. Hazard warnings unavailable.');
+ const fmt=(v,unit)=>Number.isFinite(v)?v+' '+unit:'Unavailable';
+ for(const row of data.forecast){add(new Date(row.time).toLocaleString()+' · '+fmt(row.temperature_c,'°C')+' · Wind '+fmt(row.wind_m_s,'m/s')+' · Gust '+fmt(row.gust_m_s,'m/s')+' · Next hour rain/snow '+fmt(row.precipitation_next_hour_mm,'mm'));}
+ }catch(e){weatherResult.textContent='Weather unavailable. Do not assume safe conditions.';}finally{weatherButton.disabled=false;}
+ };
 }
 function render(){const q=by('search').value.trim().toLocaleLowerCase(),region=by('region').value;const list=features.filter(f=>(region==='all'||f.properties.region===region)&&Object.values(f.properties).some(v=>String(v).toLocaleLowerCase().includes(q)));by('count').textContent=list.length+' regional records · not field verified';by('peaks').replaceChildren();for(const f of list.slice(0,300)){const b=document.createElement('button');b.textContent=name(f);const s=document.createElement('small');s.textContent=(f.properties.ele?f.properties.ele+' · ':'')+'OSM · '+f.properties.region;b.append(s);b.onclick=()=>{showProfile(f);if(!ready)return;map.flyTo({center:f.geometry.coordinates,zoom:12,pitch:map.getTerrain()?55:0});};by('peaks').append(b);}if(ready){map.getSource('peaks').setData({type:'FeatureCollection',features:[...new Map(list.map(f=>[f.properties.osm_id||f.id,f])).values()].map(f=>({type:'Feature',geometry:f.geometry,properties:f.properties}))});map.setLayoutProperty('peak-labels','text-field',['coalesce',['get','name:'+by('language').value],['get','name'],['get','name:en'],['get','name:ckb'],['get','name:ku'],'']);}}
 function language(){const l=by('language').value;document.documentElement.lang=l;document.documentElement.dir=l==='ckb'?'rtl':'ltr';['heading','searchLabel','regionLabel','import'].forEach((id,i)=>by(id).textContent=words[l][i]);const nav={en:['Explore','Maps','GPS'],ckb:['گەڕان','نەخشە','GPS'],ku:['Keşif','Nexşe','GPS']};['openExplore','openLayers','openGPS'].forEach((id,i)=>by(id).textContent=nav[l][i]);try{localStorage.setItem('kurdway-language',l);}catch(e){}render();}

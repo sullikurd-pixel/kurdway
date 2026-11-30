@@ -40,10 +40,10 @@ def create_app(host, catalogue):
         return Response(catalogue, media_type="application/json", headers=HEADERS)
     @app.get("/{name}")
     def asset(name):
-        filenames = {"maps.js": "maps.js", "maps.css": "maps.css", "brand-logo": "favicon.svg"}
+        filenames = {"maps.js": "maps.js", "maps.css": "maps.css", "maps-ui.js": "maps-ui.js", "maps.webmanifest": "maps.webmanifest", "favicon.svg": "favicon.svg", "brand-logo": "favicon.svg"}
         if name not in filenames:
             raise HTTPException(404)
-        return FileResponse(ROOT / filenames[name], headers=HEADERS)
+        return FileResponse(ROOT / filenames[name], media_type="application/manifest+json" if name == "maps.webmanifest" else None, headers=HEADERS)
     return app
 
 def main():

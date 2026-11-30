@@ -80,3 +80,6 @@ html[data-theme=dark] .activity-bar{background:#172a21}
 @media(max-width:700px){header #search{order:5;flex-basis:100%;max-width:none}header strong{display:none}.activity-bar{gap:5px;padding:6px 8px}.activity-bar button{padding:7px 12px}#explorePanel{top:auto;bottom:110px;max-height:55%;width:calc(100% - 24px)}}
 
 .activity-hint{flex:none;margin:0;padding:4px 12px 7px;font-size:12px;line-height:1.35;background:#eef2eb}html[data-theme=dark] .activity-hint{background:#172a21;color:#edf6ef}
+
+/* Compact bottom map options; leave the central map unobstructed. */
+#layerPanel{bottom:96px;width:min(340px,calc(100% - 24px));padding:10px;gap:5px;max-height:45%;overflow:auto}#layerPanel button{min-height:44px;font-size:13px;padding:7px}#layerPanel small{font-size:11px}#layerPanel select{min-height:40px}#planPanel input:not([type=file]),#planPanel select{width:100%;margin:4px 0 8px}#planPanel h2{margin-top:0}#planNotice{font-size:12px}html[data-theme=dark] .maplibregl-ctrl-group button{background:#fff}

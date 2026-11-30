@@ -29,13 +29,14 @@ function invalidate(){
  revision++;if(request)request.abort();request=null;route=null;el('routeInstructions').replaceChildren();
 }
 el('pickWaypoint').onclick=()=>{
+ if(picking)return;
  if(!ready){msg('Map is not ready');return;}
  if(points.length>=12){msg('Maximum 12 waypoints');return;}
  picking=true;openPanel(null);map.getCanvas().style.cursor='crosshair';
- const cancel=()=>{picking=false;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);};
+ const cancel=()=>{picking=false;window.removeEventListener('pagehide',cancel);map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);};
  const key=e=>{if(e.key==='Escape'){cancel();openPanel('planPanel');}};
  const choose=e=>{if(!picking)return;cancel();invalidate();points.push({lat:e.lngLat.lat,lon:e.lngLat.wrap().lng});refresh();openPanel('planPanel');msg('Point added. Calculate or add another point.');};
- document.addEventListener('keydown',key);map.on('click',choose);
+ document.addEventListener('keydown',key);window.addEventListener('pagehide',cancel,{once:true});map.on('click',choose);
 };
 el('undoWaypoint').onclick=()=>{invalidate();points.pop();refresh();msg('Waypoint removed.');};
 el('clearRoute').onclick=()=>{invalidate();points=[];refresh();msg('Route cleared.');};

@@ -22,3 +22,11 @@ def test_local_endpoint_wiring():
     assert "el('calculateRoute').click()" in script
     assert "endpointDraft.From" in script
     assert "fetch('/api/routes/plan'" in script
+
+
+def test_automatic_route_selection_wiring():
+    script=(ROOT/"route-ui.js").read_text()
+    assert "autoEndpoints();" in script
+    assert "setTimeout(()=>buildEndpoints(true),180)" in script
+    assert "el('quickAB').onclick" in script
+    assert "Tap destination B" in script

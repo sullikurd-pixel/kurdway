@@ -159,6 +159,71 @@ function profile(data){
  panel.append(svg);
  const caption=document.createElement('p');caption.textContent=Math.round(low)+'–'+Math.round(high)+' m · '+(data.distance_m/1000).toFixed(2)+' km';panel.append(caption);
 }
+// Explicit A-to-B draft; only the build action replaces the active plan.
+const endpointDraft={From:null,To:null};
+let endpointGeneration=0;
+const endpointMsg=s=>el('endpointStatus').textContent=s;
+function endpointSet(side,p,label){
+ if(!validPoint(p))return;
+ endpointDraft[side]={lat:p.lat,lon:p.lon};
+ el('route'+side).value=label||p.lat.toFixed(5)+', '+p.lon.toFixed(5);
+ el(side.toLowerCase()+'Results').replaceChildren();
+ endpointMsg(side+' selected. Choose both endpoints and get route.');
+}
+function coordinateInput(value){
+ const match=value.trim().match(/^([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)$/);
+ if(!match)return null;
+ const p={lat:Number(match[1]),lon:Number(match[2])};
+ return validPoint(p)?p:null;
+}
+function findEndpoint(side){
+ const field=el('route'+side), out=el(side.toLowerCase()+'Results'), q=field.value.trim().normalize('NFC').toLocaleLowerCase();
+ endpointGeneration++;endpointDraft[side]=null;out.replaceChildren();
+ const p=coordinateInput(field.value);if(p){endpointSet(side,p);return;}
+ if(q.length<2){endpointMsg('Enter at least two characters or valid latitude, longitude.');return;}
+ const candidates=[...features];
+ if(ready&&map){try{candidates.push(...map.queryRenderedFeatures());}catch(e){/* map is changing */}}
+ const seen=new Set();let count=0;
+ for(const f of candidates){
+  const c=f.geometry?.coordinates, props=f.properties||{};
+  if(f.geometry?.type!=='Point'||!Array.isArray(c)||!validPoint({lon:c[0],lat:c[1]}))continue;
+  const labels=Object.entries(props).filter(([k,v])=>(k==='name'||k.startsWith('name:')||k==='alt_name')&&typeof v==='string').map(x=>x[1]);
+  if(!labels.some(v=>v.normalize('NFC').toLocaleLowerCase().includes(q)))continue;
+  const title=labels[0],key=title+'|'+c.slice(0,2).map(v=>v.toFixed(4)).join(',');
+  if(seen.has(key))continue;seen.add(key);
+  const b=document.createElement('button');b.type='button';b.textContent=title+' · '+c[1].toFixed(4)+', '+c[0].toFixed(4);
+  b.onclick=()=>endpointSet(side,{lon:c[0],lat:c[1]},title);out.append(b);if(++count>=12)break;
+ }
+ endpointMsg(count?'Select a matching place.':'No match in loaded map or catalogue. Move the map, enter coordinates or pick a point.');
+}
+for(const side of ['From','To']){
+ el('route'+side).oninput=()=>{endpointGeneration++;endpointDraft[side]=null;el(side.toLowerCase()+'Results').replaceChildren();};
+ el('route'+side).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findEndpoint(side);}};
+ el('find'+side).onclick=()=>findEndpoint(side);
+ el('map'+side).onclick=()=>{
+  if(picking||!ready){endpointMsg('Map unavailable or another point selection is active.');return;}
+  endpointGeneration++;picking=true;openPanel(null);map.getCanvas().style.cursor='crosshair';
+  const cancel=()=>{picking=false;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);window.removeEventListener('pagehide',cancel);};
+  const key=e=>{if(e.key==='Escape'){cancel();openPanel('planPanel');}};
+  const choose=e=>{cancel();endpointSet(side,{lat:e.lngLat.lat,lon:e.lngLat.wrap().lng});openPanel('planPanel');};
+  map.on('click',choose);document.addEventListener('keydown',key);window.addEventListener('pagehide',cancel,{once:true});
+ };
+}
+el('gpsFrom').onclick=()=>{
+ if(!gpsAllowed()){endpointMsg('GPS unavailable. Choose start on map.');return;}
+ const gen=++endpointGeneration;endpointMsg('Waiting for GPS…');
+ navigator.geolocation.getCurrentPosition(pos=>{if(gen!==endpointGeneration)return;if(pos.coords.accuracy>100){endpointMsg('GPS accuracy insufficient. Pick a point on map.');return;}endpointSet('From',{lat:pos.coords.latitude,lon:pos.coords.longitude});},()=>{if(gen===endpointGeneration)endpointMsg('GPS unavailable. Pick a point on map.');},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+};
+el('swapEndpoints').onclick=()=>{endpointGeneration++;[endpointDraft.From,endpointDraft.To]=[endpointDraft.To,endpointDraft.From];const a=el('routeFrom'),b=el('routeTo');[a.value,b.value]=[b.value,a.value];el('fromResults').replaceChildren();el('toResults').replaceChildren();endpointMsg('Start and destination swapped.');};
+el('buildEndpoints').onclick=()=>{
+ if(picking||!ready){endpointMsg('Wait until the map is ready.');return;}
+ const a=endpointDraft.From||coordinateInput(el('routeFrom').value),b=endpointDraft.To||coordinateInput(el('routeTo').value);
+ if(!validPoint(a)||!validPoint(b)){endpointMsg('Select a result or valid coordinates for both endpoints.');return;}
+ if(distance([a.lon,a.lat],[b.lon,b.lat])<1){endpointMsg('Choose different start and destination points.');return;}
+ if(points.length&&!confirm('Replace the current route? Saved plans are preserved.'))return;
+ endpointGeneration++;invalidate();destination=null;selectedPlan=null;el('planName').value='';el('planDate').value='';points=[a,b];refresh();endpointMsg('Calculating selected A-to-B route locally.');el('calculateRoute').click();
+};
+
 el('importGPX').onchange=async()=>{
  const file=el('importGPX').files[0];el('importGPX').value='';if(!file)return;
  if(!ready){msg('Wait until the map is ready before importing.');return;}

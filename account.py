@@ -1,7 +1,7 @@
 """Loopback-only OTP authentication with optional SMTP delivery."""
 import hashlib, hmac, secrets, threading, time, sqlite3, os
 from contextlib import closing
-from fastapi import APIRouter, Request, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Request, HTTPException, BackgroundTasks, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, EmailStr
 from admin import local, page
@@ -24,6 +24,11 @@ class Verify(Email):
 
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
+
+def audit_failed_login():
+    # Do not attribute an unauthenticated attempt to an unverified email owner.
+    with closing(connect()) as conn, conn:
+        conn.execute("INSERT INTO audit(action,user_id) VALUES('customer_login_failed',NULL)")
 
 def otp_digest(email, code):
     return hmac.new(key, (email+":"+code).encode(), hashlib.sha256).digest()
@@ -104,9 +109,11 @@ def verify(body: Verify, request: Request, background_tasks: BackgroundTasks):
         guesses.append(now)
         p = pending.get(email)
         if not p or p[1]<=now or p[2]>=5:
+            audit_failed_login()
             raise HTTPException(401,"Invalid or expired code")
         if not hmac.compare_digest(p[0],otp_digest(email,body.code)):
             pending[email]=(p[0],p[1],p[2]+1,p[3])
+            audit_failed_login()
             raise HTTPException(401,"Invalid or expired code")
         del pending[email]
     token = secrets.token_urlsafe(32)
@@ -117,6 +124,8 @@ def verify(body: Verify, request: Request, background_tasks: BackgroundTasks):
             raise HTTPException(403,"Account unavailable")
         conn.execute("DELETE FROM customer_sessions WHERE expires<=? OR user_id=?",(int(time.time()),uid))
         conn.execute("INSERT INTO customer_sessions VALUES(?,?,?)",(digest(token),uid,int(time.time())+3600))
+        if created:
+            conn.execute("INSERT INTO audit(action,user_id) VALUES('customer_registered',?)",(uid,))
         conn.execute("INSERT INTO audit(action,user_id) VALUES('customer_login',?)",(uid,))
     if created and not email.endswith("@example.com"):
         background_tasks.add_task(send_welcome, email, uid)
@@ -148,8 +157,23 @@ def me(request: Request):
 def logout(request: Request):
     local(request)
     with closing(connect()) as conn, conn:
-        conn.execute("DELETE FROM customer_sessions WHERE token_hash=?",(digest(request.cookies.get(COOKIE,"")),))
+        token_hash=digest(request.cookies.get(COOKIE,""))
+        row=conn.execute("SELECT user_id FROM customer_sessions WHERE token_hash=? AND expires>?",(token_hash,int(time.time()))).fetchone()
+        conn.execute("DELETE FROM customer_sessions WHERE token_hash=?",(token_hash,))
+        if row:
+            conn.execute("INSERT INTO audit(action,user_id) VALUES('customer_logout',?)",(row[0],))
     result=response({"ok":True})
     result.delete_cookie(COOKIE,path="/api/account")
     result.delete_cookie(COOKIE,path="/api")
     return result
+
+@router.get("/api/account/audit")
+def own_audit(request: Request, limit: int = Query(50,ge=1,le=100)):
+    local(request)
+    with closing(connect()) as conn:
+        conn.row_factory=sqlite3.Row
+        row=conn.execute("SELECT u.id FROM customer_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>? AND u.blocked=0 AND u.role='user'",(digest(request.cookies.get(COOKIE,"")),int(time.time()))).fetchone()
+        if not row:
+            raise HTTPException(401,"Sign in required")
+        events=conn.execute("SELECT action,created_at FROM audit WHERE user_id=? AND action IN ('customer_registered','customer_login','customer_logout','customer_profile_updated','customer_blocked','customer_unblocked') ORDER BY id DESC LIMIT ?",(row["id"],limit))
+        return response({"events":[dict(e) for e in events]})

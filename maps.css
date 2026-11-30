@@ -41,3 +41,12 @@ aside input,aside select,aside button:not(.close-panel){width:100%;margin-top:6p
 .maplibregl-popup-content{color:#233d32}
 #mountainmap:fullscreen,#mountainmap:-webkit-full-screen{height:100%;width:100%}
 @media(max-width:700px){header{height:54px;padding:4px 10px;gap:6px}header strong{display:none}main{height:calc(100% - 54px)}aside{top:auto;bottom:110px;max-height:60%;width:calc(100% - 24px)}.app-nav{bottom:max(38px,calc(env(safe-area-inset-bottom) + 30px))}}
+
+/* Emergency controls remain separate from map rendering. */
+.emergency-button{position:absolute;z-index:3;top:12px;inset-inline-start:12px;background:#8d2027;color:#fff;border:2px solid #fff;min-height:48px;box-shadow:0 2px 12px #0003}
+.emergency-button:hover:not(:disabled){background:#701b20}
+#emergencyPanel h2{margin:0 0 8px;font-size:20px}
+#emergencyCoords{display:block;width:100%;resize:vertical;min-height:130px;direction:ltr;text-align:left;font:14px monospace;color:#172c23;background:#f4f8f4;border:1px solid #9aafa0;border-radius:8px;padding:8px;margin-bottom:12px}
+#networkStatus{font-size:11px;line-height:1.2;max-width:100px}
+button,select{min-height:48px}
+@media(max-width:700px){header{height:auto;min-height:60px}main{height:calc(100% - 60px)}header a{font-size:13px;letter-spacing:0}header img{width:28px;height:28px}header select{max-width:100px;padding:5px}#networkStatus{max-width:75px}aside{bottom:120px}.gps-panel,.layer-panel{bottom:120px}}

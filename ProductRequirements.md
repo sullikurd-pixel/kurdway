@@ -115,3 +115,13 @@ Retain existing features and deliver incrementally on feature branches, with no 
 - AI: independent of SULLI AI; retrieval from licensed, reviewed sources, citations and freshness, no fabricated trails or emergency advice, no private health/location data sent to external models without explicit consent.
 - Guides and community: verified identities where appropriate, moderation, reporting, access permissions, no public disclosure of private contacts or sensitive heritage locations.
 - Privacy center: consent, export, deletion, retention, session revocation, audit controls; privacy review before public release. Hosting remains deferred.
+
+## Living local maps and regional experience packs
+- Local name corrections and trail submissions: retain original source, proposed Sorani and Kurmanji names, evidence, review status and revision history. Moderation before publication; no destructive edits to upstream OSM.
+- Water observations: flowing/dry/unknown, observation timestamp, optional reviewed evidence; distinguish seasonal reports and stale observations. Never imply drinking-water safety.
+- Risk layers: separately model verified mine-action, landslide and connectivity coverage data with provenance, dates and uncertainty. Local reports require private review; no invented hazard boundaries or safe corridors.
+- Route flyover: animate camera along actual reviewed GPX geometry and terrain, preserve gaps, allow pause/scrub/stop and reduced-motion mode. Visual previews do not certify slope safety or accessibility.
+- Offline AR: package peak coordinates, elevations, source metadata and terrain visibility data; account for heading and GPS uncertainty, device calibration and occlusion. Native camera integration requires device testing. No hardcoded unverified peak elevations.
+- Seasonal guide: sourced local observations of flowering, snow, waterfalls and plants; distinguish typical season from current conditions; no wild plant consumption assurance. Reviewed multilingual heritage narration with offline text/audio and opt-in proximity alerts.
+- Named pilot packs: Halgurd & Choman, Amedi & Gara, Sulaymaniyah & Azmar. Include licensed basemap/imagery/DEM, reviewed trails and POIs, water observations and verified emergency directory where available. Show exact coverage, size, license, version, age, checksum, download progress, storage availability, update/delete controls. No pack advertised ready before airplane-mode validation; no bulk download of unlicensed tiles.
+- SOS SMS: explicit composer action, coordinates, fix accuracy, timestamp, available device altitude, nearest verified settlement only if local data supports it. No fabricated place name or automatic send. SMS requires available cellular service; retain copy/read fallback.

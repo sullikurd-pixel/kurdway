@@ -13,3 +13,11 @@ def test_local_brouter_response():
     data["features"][0]["geometry"]["coordinates"][-1]=[45.5,35.6,900]
     with pytest.raises(ValueError):
         normalize_brouter(data,plan)
+
+
+def test_destination_offset_reported():
+    plan=Plan(points=[{'lon':45.43,'lat':35.56},{'lon':45.44,'lat':35.57}])
+    data={'type':'FeatureCollection','features':[{'properties':{'track-length':'2511','total-time':'1917','filtered ascend':'49'},'geometry':{'type':'LineString','coordinates':[[45.43,35.56],[45.44,35.5695]]}}]}
+    result=normalize_brouter(data,plan)
+    assert 50 <= result['endpoint_offsets_m']['end'] <= 60
+    assert result['endpoint_offsets_m']['start']==0

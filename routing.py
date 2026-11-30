@@ -104,7 +104,9 @@ def normalize_brouter(data, plan):
         dlon = math.radians(b[0]-a[0])
         h = math.sin(dlat/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin(dlon/2)**2
         return 12742000*math.asin(math.sqrt(min(1,max(0,h))))
-    if gap(line[0], [plan.points[0].lon, plan.points[0].lat]) > 100 or gap(line[-1], [plan.points[-1].lon, plan.points[-1].lat]) > 100:
+    start_gap = gap(line[0], [plan.points[0].lon, plan.points[0].lat])
+    end_gap = gap(line[-1], [plan.points[-1].lon, plan.points[-1].lat])
+    if start_gap > 100 or end_gap > 100:
         raise ValueError("Mapped route does not reach requested endpoints")
     props = f["properties"]
     return {"geometry":{"type":"MultiLineString","coordinates":[line]},
@@ -112,6 +114,7 @@ def normalize_brouter(data, plan):
             "duration_s":round(metric(float(props["total-time"]))),
             "ascent_m":round(metric(float(props["filtered ascend"]))),
             "heights":[heights], "instructions":[],
+            "endpoint_offsets_m":{"start":round(start_gap),"end":round(end_gap)},
             "source":"Local BRouter / OpenStreetMap",
             "verification":"unverified", "elevation_profile":None}
 

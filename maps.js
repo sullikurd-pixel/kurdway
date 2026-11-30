@@ -62,7 +62,7 @@ renderMapFavorites();
 function addPlanAction(panel,f){
  if(f.geometry?.type!=='Point')return;
  const b=document.createElement('button');b.textContent='Add to trip plan';b.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:plan-place',{detail:f.geometry.coordinates.slice()}));panel.append(b);
- const nav=document.createElement('button');nav.type='button';nav.textContent='Navigate to this place';nav.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:navigate-place',{detail:f.geometry.coordinates.slice()}));panel.append(nav);
+ const nav=document.createElement('button');nav.type='button';nav.textContent='Directions';nav.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:navigate-place',{detail:{coordinates:f.geometry.coordinates.slice(),title:panel.querySelector('h2')?.textContent||name(f),kind:f.properties?.natural==='peak'||f.properties?.ele?'Mountain':null}}));panel.append(nav);
 }
 function mountainPhoto(panel,p){
  const raw=String(p.wikimedia_commons||'');

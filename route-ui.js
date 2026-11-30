@@ -14,12 +14,12 @@ function draw(){
  for(const marker of markers)marker.remove();markers=[];
  points.forEach((p,i)=>{
  const b=document.createElement('span');b.textContent=String(i+1);b.style.cssText='background:#fff;color:#183d2d;border:2px solid #183d2d;border-radius:50%;padding:5px;font-weight:bold';
- markers.push(new maplibregl.Marker({element:b}).setLngLat([p.lon,p.lat]).addTo(map));
+ const marker=new maplibregl.Marker({element:b,draggable:true}).setLngLat([p.lon,p.lat]).addTo(map);marker.on('dragend',()=>{const q=marker.getLngLat().wrap();invalidate();points[i]={lat:q.lat,lon:q.lng};refresh();msg('Waypoint moved. Save changes or recalculate.');});markers.push(marker);
  });
 }
 function refresh(){
  el('waypoints').replaceChildren();
- points.forEach((p,i)=>{const li=document.createElement('li');li.textContent=(i===0?'Start':i===points.length-1?'Destination':'Via')+' · '+p.lat.toFixed(5)+', '+p.lon.toFixed(5);el('waypoints').append(li);});
+ points.forEach((p,i)=>{const li=document.createElement('li');li.textContent=(i===0?'Start':i===points.length-1?'Destination':'Via')+' · '+p.lat.toFixed(5)+', '+p.lon.toFixed(5);for(const [label,action,disabled] of [['↑',()=>{[points[i-1],points[i]]=[points[i],points[i-1]];},i===0],['↓',()=>{[points[i+1],points[i]]=[points[i],points[i+1]];},i===points.length-1],['Remove',()=>points.splice(i,1),false]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.setAttribute('aria-label',label+' waypoint '+(i+1));b.onclick=()=>{invalidate();action();refresh();msg('Plan edited. Save changes or recalculate.');};li.append(b);}el('waypoints').append(li);});
  el('calculateRoute').disabled=points.length<2||!!request;
  el('undoWaypoint').disabled=!points.length;
  el('exportRoute').disabled=!route;

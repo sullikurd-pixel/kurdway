@@ -14,7 +14,7 @@ def test_manifest_and_shell_assets():
         assert response.headers["content-type"].startswith("application/manifest+json")
         data = response.json()
         assert data["start_url"] == data["scope"] == "/maps"
-        for path in ("/maps", "/maps.js", "/maps.css", "/maps-ui.js", "/maps-sw.js", "/favicon.svg"):
+        for path in ("/maps", "/maps.js", "/maps.css", "/maps-ui.js", "/places-ui.js", "/maps-sw.js", "/favicon.svg"):
             assert c.get(path).status_code == 200
         assert 'href="/maps.webmanifest"' in c.get("/maps").text
     finally:
@@ -24,7 +24,8 @@ def test_public_shell_scope_and_private_exclusions():
     worker = (ROOT / "maps-sw.js").read_text()
     shell = worker.split("const SHELL=", 1)[1].split(";", 1)[0]
     paths = json.loads(shell.replace("'", '"'))
-    assert set(paths) == {"/maps", "/maps.css", "/maps.js", "/maps-ui.js", "/maps.webmanifest", "/favicon.svg"}
+    assert set(paths) == {"/maps", "/maps.css", "/maps.js", "/maps-ui.js", "/places-ui.js", "/maps.webmanifest", "/favicon.svg"}
+    assert not any(p.startswith("/api/") for p in paths)
     assert "credentials:'omit'" in worker
     assert "req.method!=='GET'" in worker
     assert "url.origin!==self.location.origin" in worker

@@ -50,3 +50,7 @@ aside input,aside select,aside button:not(.close-panel){width:100%;margin-top:6p
 #networkStatus{font-size:11px;line-height:1.2;max-width:100px}
 button,select{min-height:48px}
 @media(max-width:700px){header{height:auto;min-height:60px}main{height:calc(100% - 60px)}header a{font-size:13px;letter-spacing:0}header img{width:28px;height:28px}header select{max-width:100px;padding:5px}#networkStatus{max-width:75px}aside{bottom:120px}.gps-panel,.layer-panel{bottom:120px}}
+
+/* Appearance applies to controls; the map basemap remains unchanged. */
+#themeChoice{flex:1 1 60%}.layer-panel label{align-self:center;margin:0}
+html[data-theme=dark]{color-scheme:dark}html[data-theme=dark] body{background:#15221c;color:#e8f3eb}html[data-theme=dark] :is(aside,.layer-panel,.gps-panel,.app-nav,.map-info,#profile){background:#172a21;color:#edf6ef;border-color:#557264}html[data-theme=dark] :is(button,select,input,textarea){background:#263d31;color:#f2f8f3;border-color:#769686}html[data-theme=dark] :is(#profile a,.map-info a,#peaks small){color:#bce2c6}html[data-theme=dark] #warning{color:#ffd28c}html[data-theme=dark] #emergencyCoords{background:#102019;color:#fff}html[data-theme=dark] .emergency-button{background:#8d2027;color:white}html[data-theme=dark] .app-nav button[aria-expanded=true]{background:#326e4e;color:#fff}html[data-theme=dark] button:hover:not(:disabled){background:#385a47}html[data-theme=dark] .emergency-button:hover:not(:disabled){background:#701b20}

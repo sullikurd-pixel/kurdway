@@ -5,6 +5,10 @@ import unicodedata
 from contextlib import closing
 from database import connect, initialize
 from geography import BOXES
+from urllib.request import Request as URLRequest, urlopen
+from urllib.parse import urlencode
+import ssl
+import certifi
 from fastapi import APIRouter, Request, HTTPException, Query
 
 router = APIRouter()
@@ -91,13 +95,35 @@ def import_file(path, region):
     initialize()
     return store(data, region)
 
+def download_area(region, bounds):
+    """Fetch a bounded public OSM settlement extract; never transmit user GPS."""
+    south,west,north,east=bounds
+    bs,bw,bn,be=BOXES[region]
+    if not (bs<=south<north<=bn and bw<=west<east<=be and north-south<=0.5 and east-west<=0.5):
+        raise ValueError("Select an area of at most 0.5 by 0.5 degrees inside the region")
+    box=",".join(map(str,bounds))
+    query='[out:json][timeout:25];node["place"~"^(city|town|village|hamlet)$"]('+box+');out 5000;'
+    req=URLRequest("https://overpass-api.de/api/interpreter",data=urlencode({"data":query}).encode(),headers={"User-Agent":"KURDWAY-Geographic-Importer/0.1"})
+    with urlopen(req,timeout=45,context=ssl.create_default_context(cafile=certifi.where())) as response:
+        raw=response.read(16*1024*1024+1)
+    if len(raw)>16*1024*1024:
+        raise ValueError("Extract exceeds size limit")
+    data=json.loads(raw)
+    if not normalize(data,region):
+        raise ValueError("No valid settlements; existing records preserved")
+    initialize()
+    return store(data,region)
+
 if __name__ == "__main__":
     import argparse
-    parser = argparse.ArgumentParser(description="Import named OSM settlements from a local Overpass JSON extract")
+    parser = argparse.ArgumentParser(description="Import OSM settlement observations")
     parser.add_argument("region", choices=sorted(REGIONS))
-    parser.add_argument("file")
-    args = parser.parse_args()
+    group=parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--file")
+    group.add_argument("--bounds", nargs=4,type=float,metavar=("SOUTH","WEST","NORTH","EAST"))
+    args=parser.parse_args()
     try:
-        print(f"{import_file(args.file, args.region)} settlement observations saved (unverified)")
-    except (OSError, ValueError) as exc:
-        parser.exit(1, f"Import failed: {exc}\n")
+        count=import_file(args.file,args.region) if args.file else download_area(args.region,args.bounds)
+        print(f"{count} settlement observations saved (unverified)")
+    except (OSError,ValueError) as exc:
+        parser.exit(1,f"Import failed: {exc}\n")

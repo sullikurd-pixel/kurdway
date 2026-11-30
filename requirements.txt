@@ -4,4 +4,6 @@ pydantic[email]>=2.10,<3
 argon2-cffi>=23.1,<26
 certifi
 httpx>=0.28,<1
+# Preferred Starlette TestClient transport; keep httpx for older clients.
+httpx2
 pytest>=8,<10

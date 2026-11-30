@@ -51,11 +51,72 @@ window.addEventListener('online',updateNetwork);window.addEventListener('offline
 
 function gpsAllowed(){return window.isSecureContext && !!navigator.geolocation && (document.permissionsPolicy?.allowsFeature('geolocation') ?? document.featurePolicy?.allowsFeature('geolocation') ?? true);}
 function gpsStatus(t){by('gpsStatus').textContent=t;}
-function stopGPS(){gpsGeneration++;if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;}by('gpsStart').disabled=!ready||!gpsAllowed();by('gpsStop').disabled=true;gpsStatus('Stopped. Track remains in this tab only.');}
-function clearGPS(){stopGPS();gpsPoints=[];if(gpsMarker){gpsMarker.remove();gpsMarker=null;}if(ready)map.getSource('kw-track').setData({type:'FeatureCollection',features:[]});by('gpsExport').disabled=true;gpsStatus('Local track deleted.');}
-function startGPS(){if(!ready||gpsWatch!==null)return;if(!gpsAllowed()){gpsStatus('Location requires a secure context and permission.');return;}const generation=++gpsGeneration;by('gpsStart').disabled=true;by('gpsStop').disabled=false;gpsStatus('Requesting location permission…');gpsWatch=navigator.geolocation.watchPosition(pos=>{if(generation!==gpsGeneration)return;const {longitude,latitude,accuracy}=pos.coords;if(!Number.isFinite(longitude)||!Number.isFinite(latitude)||Math.abs(latitude)>90||Math.abs(longitude)>180||!Number.isFinite(accuracy)||accuracy<0||!Number.isFinite(pos.timestamp)||!Number.isFinite(new Date(pos.timestamp).getTime()))return;if(gpsPoints.length>=GPS_LIMIT){stopGPS();gpsStatus('Local track limit reached. Export and clear before continuing.');return;}const first=gpsPoints.length===0;gpsPoints.push({longitude,latitude,accuracy,time:pos.timestamp});if(!gpsMarker)gpsMarker=new maplibregl.Marker({color:'#1479d2'}).setLngLat([longitude,latitude]).addTo(map);else gpsMarker.setLngLat([longitude,latitude]);if(first)map.easeTo({center:[longitude,latitude],zoom:14});map.getSource('kw-track').setData({type:'FeatureCollection',features:gpsPoints.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:gpsPoints.map(p=>[p.longitude,p.latitude])}}]:[]});by('gpsExport').disabled=false;gpsStatus(gpsPoints.length+' local fixes · accuracy '+Math.round(accuracy)+' m · '+new Date(pos.timestamp).toLocaleTimeString());},err=>{if(generation!==gpsGeneration)return;if(err.code===1){stopGPS();gpsStatus('Location denied. Allow location for this website in Safari and macOS Location Services, then retry.');}else gpsStatus('Location error: '+err.message);},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
-function exportGPS(){if(!gpsPoints.length)return;const data={type:'FeatureCollection',features:gpsPoints.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.longitude,p.latitude]},properties:{accuracy:p.accuracy,time:new Date(p.time).toISOString()}}))};const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/geo+json'}));const a=document.createElement('a');a.href=url;a.download='kurdway-private-track.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsClear').onclick=clearGPS;by('gpsExport').onclick=exportGPS;window.addEventListener('pagehide',()=>{if(gpsWatch!==null)stopGPS();});
+// Private trip clock: monotonic time, manual pauses, no background persistence.
+let tripStart=null, activeSince=null, activeMs=0, tripEnd=null, tripLeg='outbound', segment=0;
+function tripClock(now=performance.now()){
+ const total=tripStart===null?0:Math.max(0,(tripEnd??now)-tripStart);
+ const active=activeMs+(activeSince===null?0:Math.max(0,now-activeSince));
+ return {total,active,pause:Math.max(0,total-active)};
+}
+function duration(ms){const s=Math.floor(ms/1000);return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':');}
+function updateTrip(){
+ const t=tripClock();
+ by('tripTime').textContent='Active '+duration(t.active)+' · Paused '+duration(t.pause)+' · Total '+duration(t.total)+' · '+(tripStart===null?'Ready':tripEnd!==null?'Finished':activeSince===null?'Paused':tripLeg);
+ by('gpsPause').disabled=gpsWatch===null||activeSince===null;
+ by('gpsResume').disabled=gpsWatch!==null||tripStart===null||tripEnd!==null;
+ by('gpsReturn').disabled=tripStart===null||tripEnd!==null||tripLeg==='returning';
+ by('gpsStop').disabled=tripStart===null||tripEnd!==null;
+ by('gpsStart').disabled=!gpsAllowed()||tripStart!==null;
+}
+function freezeClock(){if(activeSince!==null){activeMs+=Math.max(0,performance.now()-activeSince);activeSince=null;}}
+function releaseWatch(){gpsGeneration++;if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;}}
+function pauseGPS(){releaseWatch();freezeClock();updateTrip();gpsStatus('Paused. No track points recorded during pause.');}
+function stopGPS(){releaseWatch();freezeClock();if(tripStart!==null&&tripEnd===null)tripEnd=performance.now();updateTrip();gpsStatus('Finished. Track remains in this tab only. Export or clear to start another hike.');}
+function trackFeatures(){
+ const groups=new Map();
+ for(const p of gpsPoints){if(!groups.has(p.segment))groups.set(p.segment,[]);groups.get(p.segment).push([p.longitude,p.latitude]);}
+ return {type:'FeatureCollection',features:[...groups.values()].filter(x=>x.length>1).map(coordinates=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates}}))};
+}
+function clearGPS(){
+ stopGPS();gpsPoints=[];tripStart=null;tripEnd=null;activeSince=null;activeMs=0;tripLeg='outbound';segment=0;
+ if(gpsMarker){gpsMarker.remove();gpsMarker=null;}
+ if(ready)map.getSource('kw-track').setData(trackFeatures());
+ by('gpsExport').disabled=true;updateTrip();gpsStatus('Local track deleted.');
+}
+function beginWatch(){
+ if(gpsWatch!==null||!gpsAllowed())return;
+ const generation=++gpsGeneration;
+ gpsStatus('Requesting current location…');
+ try{gpsWatch=navigator.geolocation.watchPosition(pos=>{
+ if(generation!==gpsGeneration)return;
+ const {longitude,latitude,accuracy}=pos.coords;
+ if(!Number.isFinite(longitude)||!Number.isFinite(latitude)||Math.abs(latitude)>90||Math.abs(longitude)>180||!Number.isFinite(accuracy)||accuracy<0||!Number.isFinite(pos.timestamp)||Math.abs(Date.now()-pos.timestamp)>30000)return;
+ if(gpsPoints.length>=GPS_LIMIT){stopGPS();gpsStatus('Track limit reached. Export and clear.');return;}
+ const first=gpsPoints.length===0;
+ gpsPoints.push({longitude,latitude,accuracy,time:pos.timestamp,segment,leg:tripLeg});
+ by('gpsExport').disabled=false;
+ if(ready){try{
+ if(!gpsMarker)gpsMarker=new maplibregl.Marker({color:'#1479d2'}).setLngLat([longitude,latitude]).addTo(map);else gpsMarker.setLngLat([longitude,latitude]);
+ if(first)map.easeTo({center:[longitude,latitude],zoom:14});
+ map.getSource('kw-track').setData(trackFeatures());
+ }catch(e){console.warn('Track display unavailable');}}
+ gpsStatus(gpsPoints.length+' local fixes · accuracy '+Math.round(accuracy)+' m · '+new Date(pos.timestamp).toLocaleTimeString());
+ },err=>{if(generation!==gpsGeneration)return;pauseGPS();gpsStatus('Location unavailable. Recording paused; check permissions and resume.');},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+ activeSince=performance.now();updateTrip();
+ }catch(e){pauseGPS();gpsStatus('Location could not start.');}
+}
+function startGPS(){if(tripStart!==null||!gpsAllowed())return;tripStart=performance.now();tripEnd=null;beginWatch();}
+function resumeGPS(){if(tripStart===null||tripEnd!==null||gpsWatch!==null||!gpsAllowed())return;segment++;beginWatch();}
+function startReturn(){if(tripStart===null||tripEnd!==null||tripLeg==='returning')return;tripLeg='returning';segment++;updateTrip();gpsStatus('Return leg selected. This records your trip, not turn-by-turn navigation.');}
+function exportGPS(){
+ if(!gpsPoints.length)return;
+ const t=tripClock();const data={type:'FeatureCollection',trip:{active_ms:Math.round(t.active),elapsed_ms:Math.round(t.total),paused_ms:Math.round(t.pause)},features:gpsPoints.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.longitude,p.latitude]},properties:{accuracy:p.accuracy,time:new Date(p.time).toISOString(),segment:p.segment,leg:p.leg}}))};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/geo+json'}));const a=document.createElement('a');a.href=url;a.download='kurdway-private-track.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
+window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)stopGPS();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!==null)pauseGPS();});
+setInterval(updateTrip,1000);updateTrip();
 const status=t=>by('status').textContent=t;
 function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||p['name:ckb']||p['name:ku']||'Unnamed peak';}
 function showProfile(f){
@@ -95,7 +156,7 @@ try{if(window.maplibregl){try{maplibregl.setRTLTextPlugin('https://unpkg.com/@ma
  map.addLayer({id:'peak-clusters',type:'circle',source:'peaks',filter:['has','point_count'],paint:{'circle-color':'#22533e','circle-radius':['step',['get','point_count'],17,50,23,200,29],'circle-stroke-color':'#fff','circle-stroke-width':2}});
  map.addLayer({id:'cluster-count',type:'symbol',source:'peaks',filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':12},paint:{'text-color':'#fff'}});
  map.on('click','peak-clusters',async e=>{const f=e.features[0];try{const zoom=await map.getSource('peaks').getClusterExpansionZoom(f.properties.cluster_id);map.easeTo({center:f.geometry.coordinates,zoom});}catch(err){status('Cluster zoom unavailable: '+err.message);}});
- map.addLayer({id:'peak-fallback',type:'circle',source:'peaks',filter:['!', ['has','point_count']],paint:{'circle-radius':4,'circle-color':'#22533e','circle-stroke-color':'#fff','circle-stroke-width':1}});map.addLayer({id:'peak-dots',type:'symbol',source:'peaks',filter:['!', ['has','point_count']],layout:{'icon-image':'kw-mountain','icon-size':1,'icon-allow-overlap':true}});map.on('click','peak-dots',e=>{const f=e.features[0];showProfile(f);openPanel('explorePanel');const div=document.createElement('div');div.textContent=name(f)+' — '+(f.properties.ele||'Elevation unknown')+' · OSM, unverified';new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(div).addTo(map);});map.addLayer({id:'peak-labels',type:'symbol',source:'peaks',filter:['!', ['has','point_count']],minzoom:9,layout:{'text-field':['get','name'],'text-size':13,'text-offset':[0,1.2],'text-anchor':'top'},paint:{'text-color':'#233d32','text-halo-color':'#fff','text-halo-width':1.5}});map.addSource('kw-track',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'kw-track-line',type:'line',source:'kw-track',paint:{'line-color':'#1479d2','line-width':4}});by('gpsStart').disabled=!gpsAllowed(); if(!gpsAllowed())gpsStatus('GPS unavailable in this preview. A secure context and permission are required.');ready=true;for(const id of ['flat','terrain','reset','relief'])by(id).disabled=false;render();status('Online vector map ready. Select 3D to enable elevation terrain.');map.once('idle',()=>{const visible=map.queryRenderedFeatures({layers:['peak-clusters','peak-fallback']}).length;status('Visible mountain markers/groups: '+visible+' · '+features.length+' catalogue records.');});}catch(e){ready=false;by('gpsStart').disabled=true;for(const id of ['flat','terrain','reset','relief'])by(id).disabled=true;status('Map setup failed: '+e.message);by('status').closest('details').open=true;}});}else status('MapLibre library did not load. Use the original map.');}catch(e){status('Map initialization failed: '+e.message);}
+ map.addLayer({id:'peak-fallback',type:'circle',source:'peaks',filter:['!', ['has','point_count']],paint:{'circle-radius':4,'circle-color':'#22533e','circle-stroke-color':'#fff','circle-stroke-width':1}});map.addLayer({id:'peak-dots',type:'symbol',source:'peaks',filter:['!', ['has','point_count']],layout:{'icon-image':'kw-mountain','icon-size':1,'icon-allow-overlap':true}});map.on('click','peak-dots',e=>{const f=e.features[0];showProfile(f);openPanel('explorePanel');const div=document.createElement('div');div.textContent=name(f)+' — '+(f.properties.ele||'Elevation unknown')+' · OSM, unverified';new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(div).addTo(map);});map.addLayer({id:'peak-labels',type:'symbol',source:'peaks',filter:['!', ['has','point_count']],minzoom:9,layout:{'text-field':['get','name'],'text-size':13,'text-offset':[0,1.2],'text-anchor':'top'},paint:{'text-color':'#233d32','text-halo-color':'#fff','text-halo-width':1.5}});map.addSource('kw-track',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'kw-track-line',type:'line',source:'kw-track',paint:{'line-color':'#1479d2','line-width':4}});updateTrip(); if(!gpsAllowed())gpsStatus('GPS unavailable in this preview. A secure context and permission are required.');ready=true;map.getSource('kw-track').setData(trackFeatures());updateTrip();for(const id of ['flat','terrain','reset','relief'])by(id).disabled=false;render();status('Online vector map ready. Select 3D to enable elevation terrain.');map.once('idle',()=>{const visible=map.queryRenderedFeatures({layers:['peak-clusters','peak-fallback']}).length;status('Visible mountain markers/groups: '+visible+' · '+features.length+' catalogue records.');});}catch(e){ready=false;updateTrip();for(const id of ['flat','terrain','reset','relief'])by(id).disabled=true;status('Map setup failed: '+e.message);by('status').closest('details').open=true;}});}else status('MapLibre library did not load. Use the original map.');}catch(e){status('Map initialization failed: '+e.message);}
 setTimeout(()=>{if(!ready)status('3D map did not become ready. Check WebGL and network, or open the original map.');},20000);
 by('flat').onclick=()=>{map.setTerrain(null);map.setLayoutProperty('kw-hillshade','visibility','none');map.easeTo({pitch:0,bearing:0});};
 by('terrain').onclick=()=>{try{map.setTerrain({source:'elevation',exaggeration:1});map.setLayoutProperty('kw-hillshade','visibility','visible');const c=map.getCenter();map.flyTo({center:map.getZoom()<10?[44.86,36.73]:[c.lng,c.lat],pitch:65,bearing:25,zoom:Math.max(map.getZoom(),11)});status('3D terrain requested; checking elevation data…');map.once('idle',()=>{if(!map.getTerrain())return;const h=map.queryTerrainElevation(map.getCenter());status(Number.isFinite(h)?'3D elevation available at map center: '+Math.round(h)+' m (DEM estimate).':'Elevation unavailable at map center.');});}catch(e){status('3D error: '+e.message);}};

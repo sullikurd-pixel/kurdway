@@ -60,7 +60,7 @@ el('calculateRoute').onclick=async()=>{
 el('exportRoute').onclick=()=>{
  if(!route)return;
  const segments=route.geometry.coordinates.map((line,i)=>'<trkseg>'+line.map((p,j)=>'<trkpt lat="'+p[1]+'" lon="'+p[0]+'">'+(Number.isFinite(route.heights?.[i]?.[j])?'<ele>'+route.heights[i][j]+'</ele>':'')+'</trkpt>').join('')+'</trkseg>').join('');
- const xml='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="KURDWAY" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Unverified planned walking route</name>'+segments+'</trk></gpx>';
+ const xml='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="KURDWAY" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Unverified KURDWAY track</name>'+segments+'</trk></gpx>';
  const url=URL.createObjectURL(new Blob([xml],{type:'application/gpx+xml'}));const a=document.createElement('a');a.href=url;a.download='kurdway-planned-route.gpx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 function distance(a,b){
@@ -106,6 +106,7 @@ function profile(data){
 }
 el('importGPX').onchange=async()=>{
  const file=el('importGPX').files[0];el('importGPX').value='';if(!file)return;
+ if(!ready){msg('Wait until the map is ready before importing.');return;}
  if(file.size>5*1024*1024){msg('GPX limit: 5 MB');return;}
  invalidate();const gen=revision;points=[];refresh();
  try{const data=parseTrack(await file.text());if(gen!==revision)return;route=data;refresh();profile(data);msg((data.distance_m/1000).toFixed(2)+' km · Imported GPX, unverified. No turn-by-turn directions.');

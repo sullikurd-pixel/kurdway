@@ -102,20 +102,61 @@ by('terrain').onclick=()=>{try{map.setTerrain({source:'elevation',exaggeration:1
 by('relief').onclick=()=>{map.setTerrain(null);map.setLayoutProperty('kw-hillshade','visibility','visible');map.easeTo({pitch:0,bearing:0});status('Terrain relief enabled; contour lines are not included.');};
 by('fullscreen').onclick=()=>{const panel=by('mountainmap');if(document.fullscreenElement){document.exitFullscreen();}else if(panel.requestFullscreen){panel.requestFullscreen().catch(()=>status('Fullscreen unavailable.'));}else if(panel.webkitRequestFullscreen){panel.webkitRequestFullscreen();}else{status('Fullscreen unavailable in this browser.');}};
 by('reset').onclick=()=>map.flyTo({center:[43.5,36.4],zoom:6,pitch:0,bearing:0});
-async function loadCatalogue(){
- if(busy)return;
- busy=true;by('import').disabled=true;
- try{
- const res=await fetch('/api/geography/peaks',{cache:'no-store'});
- if(!res.ok)throw Error('HTTP '+res.status);
- const data=await res.json();
- if(data.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error('Invalid catalogue');
- features=data.features;
- render();
- by('catalogueStatus').textContent=features.length?features.length+' stored OSM records · approximate search regions · unverified':'Catalogue empty. Run the local geography importer first.';
- }catch(e){by('catalogueStatus').textContent='Catalogue unavailable: '+e.message;}
- finally{busy=false;by('import').disabled=false;}
+// Only public geographic catalogue data is saved. No tracks, accounts or weather.
+const CATALOGUE_CACHE='kurdway-public-catalogue-v1';
+const CATALOGUE_KEY='/api/geography/peaks';
+const CATALOGUE_MAX=16*1024*1024;
+function validateCatalogue(data){
+ if(data?.type!=='FeatureCollection'||!Array.isArray(data.features)||data.features.length>10000)throw Error('Invalid catalogue');
+ if(!data.features.every(f=>f?.type==='Feature'&&f.geometry?.type==='Point'&&Array.isArray(f.geometry.coordinates)&&f.geometry.coordinates.length===2&&f.geometry.coordinates.every(Number.isFinite)&&Math.abs(f.geometry.coordinates[0])<=180&&Math.abs(f.geometry.coordinates[1])<=90&&f.properties&&typeof f.properties==='object'&&!Array.isArray(f.properties)))throw Error('Invalid geographic record');
+ return data;
 }
-by('import').onclick=loadCatalogue;
+async function readCatalogue(response){
+ const raw=await response.text();
+ if(new Blob([raw]).size>CATALOGUE_MAX)throw Error('Catalogue too large');
+ return validateCatalogue(JSON.parse(raw));
+}
+function displayCatalogue(data,label){
+ features=data.features;render();
+ by('catalogueStatus').textContent=features.length+' OSM records · '+label+' · approximate regions, unverified. No offline map tiles.';
+}
+async function savedCatalogue(){
+ if(!('caches' in window))throw Error('Local storage unavailable');
+ const cache=await caches.open(CATALOGUE_CACHE);
+ const response=await cache.match(CATALOGUE_KEY);
+ if(!response)throw Error('No saved catalogue');
+ const data=await readCatalogue(response);
+ displayCatalogue(data,'saved '+(response.headers.get('X-Kurdway-Saved')||'date unknown'));
+}
+async function loadCatalogue(save=false){
+ if(busy)return;
+ busy=true;by('import').disabled=true;by('saveCatalogue').disabled=true;by('deleteCatalogue').disabled=true;
+ try{
+ const response=await fetch(CATALOGUE_KEY,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout?AbortSignal.timeout(15000):undefined});
+ if(!response.ok)throw Error('HTTP '+response.status);
+ const data=await readCatalogue(response);
+ displayCatalogue(data,'online catalogue');
+ if(save){
+ if(!data.features.length)throw Error('Empty catalogue not saved');
+ if(!('caches' in window))throw Error('Local storage unavailable');
+ const cache=await caches.open(CATALOGUE_CACHE);
+ const stamp=new Date().toISOString();
+ await cache.put(CATALOGUE_KEY,new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json','X-Kurdway-Saved':stamp}}));
+ displayCatalogue(data,'saved '+stamp);
+ }
+ }catch(e){
+ if(save){by('catalogueStatus').textContent='Save failed. Existing saved data not deliberately deleted. '+e.message;}
+ else{try{await savedCatalogue();}catch(err){by('catalogueStatus').textContent='Catalogue unavailable. No usable saved data.';}}
+ }finally{busy=false;by('import').disabled=false;by('saveCatalogue').disabled=false;by('deleteCatalogue').disabled=false;}
+}
+by('import').onclick=()=>loadCatalogue(false);
+by('saveCatalogue').onclick=()=>loadCatalogue(true);
+by('deleteCatalogue').onclick=async()=>{
+ if(busy)return;
+ busy=true;by('import').disabled=true;by('saveCatalogue').disabled=true;by('deleteCatalogue').disabled=true;
+ try{if('caches' in window)await caches.delete(CATALOGUE_CACHE);features=[];by('profile').hidden=true;render();by('catalogueStatus').textContent='Saved catalogue deleted. Refresh to load online data.';}
+ catch(e){by('catalogueStatus').textContent='Deletion failed. Try again.';}
+ finally{busy=false;by('import').disabled=false;by('saveCatalogue').disabled=false;by('deleteCatalogue').disabled=false;}
+};
 language();
-loadCatalogue();
+loadCatalogue(false);

@@ -64,3 +64,17 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh}header{flex:0
 @media(min-width:701px){#gpsPanel{left:auto;right:60px;transform:none;bottom:110px}}
 @media(max-width:700px){#gpsPanel{max-height:42%;bottom:120px}}
 .app-nav{width:min(440px,calc(100% - 24px))}.app-nav button{min-width:0;padding:8px 4px}
+
+/* Map-first exploration: persistent search, activity selector, uncluttered canvas. */
+header{flex-wrap:wrap;height:auto;min-height:64px}
+header #search{flex:1 1 200px;min-width:120px;max-width:620px;min-height:44px}
+header select{margin-inline-start:0}
+.activity-bar{display:flex;gap:8px;overflow-x:auto;padding:8px 12px;flex:none;background:#eef2eb}
+.activity-bar button{white-space:nowrap;min-height:44px;padding:8px 16px}
+.activity-bar button[aria-pressed=true]{background:#22533e;color:white;border-color:#22533e}
+#explorePanel{top:72px;bottom:110px;width:min(350px,calc(100% - 24px))}
+#profile{scroll-margin:8px}
+.catalogue-tools,#nearbyExplore{border-bottom:1px solid #c2d0c5;padding:10px 0}
+#placesResults button{text-align:start}
+html[data-theme=dark] .activity-bar{background:#172a21}
+@media(max-width:700px){header #search{order:5;flex-basis:100%;max-width:none}header strong{display:none}.activity-bar{gap:5px;padding:6px 8px}.activity-bar button{padding:7px 12px}#explorePanel{top:auto;bottom:110px;max-height:55%;width:calc(100% - 24px)}}

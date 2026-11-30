@@ -132,7 +132,7 @@ async function loadCatalogue(save=false){
  if(busy)return;
  busy=true;by('import').disabled=true;by('saveCatalogue').disabled=true;by('deleteCatalogue').disabled=true;
  try{
- const response=await fetch(CATALOGUE_KEY,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout?AbortSignal.timeout(15000):undefined});
+ const response=await fetch(CATALOGUE_KEY,{cache:'no-store',credentials:'omit',redirect:'error',signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(15000):undefined});
  if(!response.ok)throw Error('HTTP '+response.status);
  const data=await readCatalogue(response);
  displayCatalogue(data,'online catalogue');

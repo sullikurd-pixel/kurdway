@@ -86,7 +86,7 @@ function duration(ms){const s=Math.floor(ms/1000);return [Math.floor(s/3600),Mat
 function updateTrip(){
  const t=tripClock();
  by('tripTime').textContent='Active '+duration(t.active)+' · Paused '+duration(t.pause)+' · Total '+duration(t.total)+' · '+(tripStart===null?'Ready':tripEnd!==null?'Finished':activeSince===null?'Paused':tripLeg);
- by('gpsPause').disabled=gpsWatch===null||activeSince===null;
+ by('gpsPause').disabled=gpsWatch===null;
  by('gpsResume').disabled=gpsWatch!==null||tripStart===null||tripEnd!==null;
  by('gpsReturn').disabled=tripStart===null||tripEnd!==null||tripLeg==='returning';
  by('gpsStop').disabled=tripStart===null||tripEnd!==null;
@@ -116,6 +116,7 @@ function beginWatch(){
  const {longitude,latitude,accuracy}=pos.coords;
  if(!Number.isFinite(longitude)||!Number.isFinite(latitude)||Math.abs(latitude)>90||Math.abs(longitude)>180||!Number.isFinite(accuracy)||accuracy<0||!Number.isFinite(pos.timestamp)||Math.abs(Date.now()-pos.timestamp)>30000)return;
  if(gpsPoints.length>=GPS_LIMIT){stopGPS();gpsStatus('Track limit reached. Export and clear.');return;}
+ if(activeSince===null)activeSince=performance.now();updateTrip();
  const first=gpsPoints.length===0;
  gpsPoints.push({longitude,latitude,accuracy,time:pos.timestamp,segment,leg:tripLeg});
  by('gpsExport').disabled=false;
@@ -126,7 +127,7 @@ function beginWatch(){
  }catch(e){console.warn('Track display unavailable');}}
  gpsStatus(gpsPoints.length+' local fixes · accuracy '+Math.round(accuracy)+' m · '+new Date(pos.timestamp).toLocaleTimeString());
  },err=>{if(generation!==gpsGeneration)return;pauseGPS();gpsStatus('Location unavailable. Recording paused; check permissions and resume.');},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
- activeSince=performance.now();updateTrip();
+ updateTrip();
  }catch(e){pauseGPS();gpsStatus('Location could not start.');}
 }
 function startGPS(){if(tripStart!==null||!gpsAllowed())return;tripStart=performance.now();tripEnd=null;beginWatch();}
@@ -172,7 +173,8 @@ function showProfile(f){
 }
 
 // Nearby ranking uses only the already-loaded regional catalogue and in-memory location.
-let nearbyPosition=null, nearbyGeneration=0, nearbyEnabled=true, nearbyWatch=null;
+let nearbyPosition=null, nearbyGeneration=0, nearbyEnabled=true, nearbyWatch=null, nearbyMarker=null, nearbyCentered=false;
+function showNearbyPosition(){if(!ready||!nearbyPosition)return;if(!nearbyMarker)nearbyMarker=new maplibregl.Marker({color:'#1976d2'}).setLngLat(nearbyPosition).addTo(map);else nearbyMarker.setLngLat(nearbyPosition);if(!nearbyCentered){nearbyCentered=true;map.easeTo({center:nearbyPosition,zoom:11});}}
 try{nearbyEnabled=localStorage.getItem('kurdway-nearby-enabled')!=='off';}catch(e){}
 function nearbyDistance(a,b){
  const r=Math.PI/180,dlat=(b[1]-a[1])*r,dlon=(b[0]-a[0])*r;
@@ -198,7 +200,7 @@ function renderNearby(){
  b.onclick=()=>{showProfile(f);if(ready)map.flyTo({center:f.geometry.coordinates,zoom:12});};out.append(b);
  }
 }
-function clearNearby(){nearbyGeneration++;if(nearbyWatch!==null){navigator.geolocation.clearWatch(nearbyWatch);nearbyWatch=null;}nearbyPosition=null;by('nearbyLocate').disabled=false;renderNearby();by('nearbyStatus').textContent='Location cleared.';}
+function clearNearby(){nearbyGeneration++;if(nearbyWatch!==null){navigator.geolocation.clearWatch(nearbyWatch);nearbyWatch=null;}nearbyPosition=null;if(nearbyMarker){nearbyMarker.remove();nearbyMarker=null;}nearbyCentered=false;by('nearbyLocate').disabled=false;renderNearby();by('nearbyStatus').textContent='Location cleared.';}
 function locateNearby(){
  if(!nearbyEnabled)return;
  if(!gpsAllowed()){by('nearbyStatus').textContent='Location unavailable. Choose a region manually.';return;}
@@ -207,7 +209,7 @@ function locateNearby(){
  if(gen!==nearbyGeneration||!nearbyEnabled)return;
  const {latitude,longitude}=pos.coords;
  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180){by('nearbyStatus').textContent='Invalid location.';return;}
- nearbyPosition=[longitude,latitude];renderNearby();
+ nearbyPosition=[longitude,latitude];showNearbyPosition();renderNearby();
  },()=>{if(gen===nearbyGeneration){clearNearby();by('nearbyStatus').textContent='Location unavailable. Check permission or choose a region manually.';}},{maximumAge:60000,timeout:15000,enableHighAccuracy:false});}catch(e){clearNearby();by('nearbyStatus').textContent='Location unavailable.';}
 }
 function setNearbyEnabled(enabled){
@@ -223,7 +225,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&nearbyEnabled)locateNearb
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearNearby();else if(nearbyEnabled)locateNearby();});
 openPanel('explorePanel');setNearbyEnabled(nearbyEnabled);
 
-function render(){renderNearby();const q=by('search').value.trim().toLocaleLowerCase(),region=by('region').value;const list=features.filter(f=>(region==='all'||f.properties.region===region)&&Object.values(f.properties).some(v=>String(v).toLocaleLowerCase().includes(q)));by('count').textContent=list.length+' regional records · not field verified';by('peaks').replaceChildren();for(const f of list.slice(0,300)){const b=document.createElement('button');b.textContent=name(f);const s=document.createElement('small');s.textContent=(f.properties.ele?f.properties.ele+' · ':'')+'OSM · '+f.properties.region;b.append(s);b.onclick=()=>{showProfile(f);if(!ready)return;map.flyTo({center:f.geometry.coordinates,zoom:12,pitch:map.getTerrain()?55:0});};by('peaks').append(b);}if(ready){map.getSource('peaks').setData({type:'FeatureCollection',features:[...new Map(list.map(f=>[f.properties.osm_id||f.id,f])).values()].map(f=>({type:'Feature',geometry:f.geometry,properties:f.properties}))});map.setLayoutProperty('peak-labels','text-field',['coalesce',['get','name:'+by('language').value],['get','name'],['get','name:en'],['get','name:ckb'],['get','name:ku'],'']);}}
+function render(){showNearbyPosition();renderNearby();const q=by('search').value.trim().toLocaleLowerCase(),region=by('region').value;const list=features.filter(f=>(region==='all'||f.properties.region===region)&&Object.values(f.properties).some(v=>String(v).toLocaleLowerCase().includes(q)));by('count').textContent=list.length+' regional records · not field verified';by('peaks').replaceChildren();for(const f of list.slice(0,300)){const b=document.createElement('button');b.textContent=name(f);const s=document.createElement('small');s.textContent=(f.properties.ele?f.properties.ele+' · ':'')+'OSM · '+f.properties.region;b.append(s);b.onclick=()=>{showProfile(f);if(!ready)return;map.flyTo({center:f.geometry.coordinates,zoom:12,pitch:map.getTerrain()?55:0});};by('peaks').append(b);}if(ready){map.getSource('peaks').setData({type:'FeatureCollection',features:[...new Map(list.map(f=>[f.properties.osm_id||f.id,f])).values()].map(f=>({type:'Feature',geometry:f.geometry,properties:f.properties}))});map.setLayoutProperty('peak-labels','text-field',['coalesce',['get','name:'+by('language').value],['get','name'],['get','name:en'],['get','name:ckb'],['get','name:ku'],'']);}}
 function language(){const l=by('language').value;document.documentElement.lang=l;document.documentElement.dir=l==='ckb'?'rtl':'ltr';['heading','searchLabel','regionLabel','import'].forEach((id,i)=>by(id).textContent=words[l][i]);const nav={en:['Explore','Maps','GPS'],ckb:['گەڕان','نەخشە','GPS'],ku:['Keşif','Nexşe','GPS']};['openExplore','openLayers','openGPS'].forEach((id,i)=>by(id).textContent=nav[l][i]);try{localStorage.setItem('kurdway-language',l);}catch(e){}render();}
 try{const l=localStorage.getItem('kurdway-language');if(words[l])by('language').value=l;}catch(e){}
 by('language').onchange=language;by('search').oninput=render;by('region').onchange=render;

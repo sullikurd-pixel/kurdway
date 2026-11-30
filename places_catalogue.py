@@ -1,0 +1,77 @@
+"""Bounded OSM settlement catalogue; local development only."""
+import json
+import math
+import unicodedata
+from contextlib import closing
+from database import connect
+from fastapi import APIRouter, Request, HTTPException, Query
+
+router = APIRouter()
+KINDS = {"city", "town", "village", "hamlet"}
+REGIONS = {"iq", "ir", "tr", "sy"}
+NAME_KEYS = ("name", "name:en", "name:ckb", "name:ku", "name:kmr", "alt_name", "name:ar", "name:fa", "name:tr")
+LIMIT = 5000
+
+def normalize(data, region):
+    if region not in REGIONS or not isinstance(data, dict) or data.get("remark"):
+        raise ValueError("Invalid or incomplete source response")
+    elements = data.get("elements")
+    if not isinstance(elements, list) or len(elements) >= LIMIT:
+        raise ValueError("Invalid or potentially truncated source response")
+    rows = {}
+    for item in elements:
+        if not isinstance(item, dict) or item.get("type") != "node":
+            continue
+        ident, lat, lon, tags = (item.get(k) for k in ("id","lat","lon","tags"))
+        if type(ident) is not int or not 0 < ident < 2**63:
+            continue
+        if not all(type(x) in (float,int) and math.isfinite(x) for x in (lat,lon)):
+            continue
+        if not -90 <= lat <= 90 or not -180 <= lon <= 180:
+            continue
+        if not isinstance(tags,dict) or not isinstance(tags.get("place"),str) or tags["place"] not in KINDS:
+            continue
+        names = {k: unicodedata.normalize("NFC",tags[k].strip())[:300] for k in NAME_KEYS
+                 if isinstance(tags.get(k),str) and tags[k].strip()}
+        if not names:
+            continue
+        rows[ident] = (region,ident,lat,lon,tags["place"],json.dumps(names,ensure_ascii=False))
+    return list(rows.values())
+
+def initialize_places():
+    with closing(connect()) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS geographic_places (
+            region TEXT NOT NULL, osm_id INTEGER NOT NULL, latitude REAL NOT NULL,
+            longitude REAL NOT NULL, kind TEXT NOT NULL, names TEXT NOT NULL,
+            fetched_at TEXT NOT NULL, PRIMARY KEY(region,osm_id))""")
+
+def store(data,region):
+    rows=normalize(data,region)
+    if not rows:
+        raise ValueError("No valid places; existing data preserved")
+    initialize_places()
+    with closing(connect()) as db, db:
+        db.executemany("""INSERT INTO geographic_places VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP)
+        ON CONFLICT(region,osm_id) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,
+        kind=excluded.kind,names=excluded.names,fetched_at=excluded.fetched_at""",rows)
+    return len(rows)
+
+@router.get("/api/geography/places")
+def places(request:Request, region:str, limit:int=Query(500,ge=1,le=1000), after:int=Query(0,ge=0,le=2**63-1)):
+    if not request.client or request.client.host not in ("127.0.0.1","::1"):
+        raise HTTPException(403)
+    if region not in REGIONS:
+        raise HTTPException(400,"Unknown region")
+    initialize_places()
+    with closing(connect()) as db:
+        rows=db.execute("""SELECT osm_id,latitude,longitude,kind,names,fetched_at
+        FROM geographic_places WHERE region=? AND osm_id>? ORDER BY osm_id LIMIT ?""",
+        (region,after,limit+1)).fetchall()
+    more=len(rows)>limit
+    features=[{"type":"Feature","id":f"osm:node:{i}","geometry":{"type":"Point","coordinates":[lon,lat]},
+       "properties":{**json.loads(names),"region":region,"kind":kind,"source":"OpenStreetMap",
+       "source_url":f"https://www.openstreetmap.org/node/{i}","verification":"unverified","fetched_at":ts}}
+       for i,lat,lon,kind,names,ts in rows[:limit]]
+    return {"type":"FeatureCollection","features":features,"next_after":rows[limit-1][0] if more else None,
+            "attribution":"© OpenStreetMap contributors (ODbL)",
+            "coverage":"Incomplete source observations; regional labels require geographic review."}

@@ -1,0 +1,59 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#eef2eb;color:#233d32;font:15px system-ui,-apple-system,sans-serif}
+header{height:64px;display:flex;align-items:center;gap:12px;padding:8px 18px;background:#183d2d;color:white}
+header a{display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:800;letter-spacing:1px}
+header img{border-radius:50%;width:36px;height:36px}
+header select{margin-inline-start:auto;max-width:125px}
+main{position:relative;height:calc(100% - 64px);isolation:isolate}
+.maparea,#mountainmap{position:absolute;inset:0}
+#mountainmap{background:#dce5d9}
+input,select,button{font:inherit;border:1px solid #c2d0c5;border-radius:10px;padding:10px;background:white;color:#234333;min-height:44px}
+button{cursor:pointer;font-weight:600}
+button:hover:not(:disabled){background:#e4eee5}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,summary:focus-visible{outline:3px solid #bb923d;outline-offset:2px}
+.app-nav{position:absolute;z-index:3;bottom:max(38px,calc(env(safe-area-inset-bottom) + 30px));left:50%;transform:translateX(-50%);display:flex;gap:4px;background:#fff;padding:6px;border-radius:18px;box-shadow:0 3px 20px #102d2440;width:min(360px,calc(100% - 24px))}
+.app-nav button{flex:1;border:0;white-space:nowrap}
+.app-nav button[aria-expanded=true]{background:#22533e;color:#fff}
+aside,.layer-panel,.gps-panel{position:absolute;z-index:4;background:#fff;border:1px solid #c5d3c7;border-radius:16px;box-shadow:0 8px 30px #163d2d25;padding:16px}
+aside{inset-inline-start:12px;top:12px;bottom:110px;width:min(340px,calc(100% - 24px));overflow:auto;overscroll-behavior:contain}
+h1{font-size:22px;margin:4px 36px 12px 0}
+label{display:block;font-size:13px;margin-top:10px}
+aside input,aside select,aside button:not(.close-panel){width:100%;margin-top:6px}
+.close-panel{position:absolute;top:10px;inset-inline-end:10px;min-width:44px;font-size:22px;border:0}
+#peaks button{text-align:start;display:block}
+#peaks small{display:block;color:#52695d}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px}
+.layer-panel,.gps-panel{bottom:110px;left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 24px));max-height:calc(100% - 130px);overflow:auto}
+.layer-panel button{flex:1 1 42%}
+.gps-panel p,#catalogueStatus,#count,#status,#warning{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.gps-panel .toolbar button{flex:1 1 42%}
+#gpsStart{background:#22533e;color:white}
+#profile{background:#f5f8f5;border:1px solid #b7c9bb;border-radius:12px;padding:14px;margin:12px 0}
+#profile h2{font-size:19px;margin:0 0 10px}
+#profile p{font-size:13px;margin:6px 0;overflow-wrap:anywhere}
+#profile a,.map-info a{color:#22533e}
+.map-info{position:absolute;z-index:2;bottom:5px;left:10px;max-width:min(440px,calc(100% - 20px));font-size:11px;color:#233d32;background:#fff;border-radius:8px;padding:4px 8px}
+.map-info[open]{z-index:5;max-height:50%;overflow:auto}
+.map-info summary{cursor:pointer}
+.maplibregl-popup-content{color:#233d32}
+#mountainmap:fullscreen,#mountainmap:-webkit-full-screen{height:100%;width:100%}
+@media(max-width:700px){header{height:54px;padding:4px 10px;gap:6px}header strong{display:none}main{height:calc(100% - 54px)}aside{top:auto;bottom:110px;max-height:60%;width:calc(100% - 24px)}.app-nav{bottom:max(38px,calc(env(safe-area-inset-bottom) + 30px))}}
+
+/* Emergency controls remain separate from map rendering. */
+.emergency-button{position:absolute;z-index:3;top:12px;inset-inline-start:12px;background:#8d2027;color:#fff;border:2px solid #fff;min-height:48px;box-shadow:0 2px 12px #0003}
+.emergency-button:hover:not(:disabled){background:#701b20}
+#emergencyPanel h2{margin:0 0 8px;font-size:20px}
+#emergencyCoords{display:block;width:100%;resize:vertical;min-height:130px;direction:ltr;text-align:left;font:14px monospace;color:#172c23;background:#f4f8f4;border:1px solid #9aafa0;border-radius:8px;padding:8px;margin-bottom:12px}
+#networkStatus{font-size:11px;line-height:1.2;max-width:100px}
+button,select{min-height:48px}
+@media(max-width:700px){header{height:auto;min-height:60px}main{height:calc(100% - 60px)}header a{font-size:13px;letter-spacing:0}header img{width:28px;height:28px}header select{max-width:100px;padding:5px}#networkStatus{max-width:75px}aside{bottom:120px}.gps-panel,.layer-panel{bottom:120px}}
+
+/* Appearance applies to controls; the map basemap remains unchanged. */
+#themeChoice{flex:1 1 60%}.layer-panel label{align-self:center;margin:0}
+html[data-theme=dark]{color-scheme:dark}html[data-theme=dark] body{background:#15221c;color:#e8f3eb}html[data-theme=dark] :is(aside,.layer-panel,.gps-panel,.app-nav,.map-info,#profile){background:#172a21;color:#edf6ef;border-color:#557264}html[data-theme=dark] :is(button,select,input,textarea){background:#263d31;color:#f2f8f3;border-color:#769686}html[data-theme=dark] :is(#profile a,.map-info a,#peaks small){color:#bce2c6}html[data-theme=dark] #warning{color:#ffd28c}html[data-theme=dark] #emergencyCoords{background:#102019;color:#fff}html[data-theme=dark] .emergency-button{background:#8d2027;color:white}html[data-theme=dark] .app-nav button[aria-expanded=true]{background:#326e4e;color:#fff}html[data-theme=dark] button:hover:not(:disabled){background:#385a47}html[data-theme=dark] .emergency-button:hover:not(:disabled){background:#701b20}
+
+/* Keep the map container sized by the actual header and viewport. */
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}header{flex:0 0 auto}main{flex:1 1 0;min-height:0;height:auto}.maparea,#mountainmap{position:absolute;inset:0;width:100%;height:100%}#mountainmap{overflow:hidden}

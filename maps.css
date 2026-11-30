@@ -98,3 +98,6 @@ header>*{pointer-events:auto}header a{background:#fff;border-radius:28px;padding
 @media(max-width:700px){header{right:12px;gap:6px}header a{padding:7px;letter-spacing:0;font-size:0}header img{width:28px;height:28px}header select{max-width:64px;font-size:12px;padding:4px}header #search{flex-basis:0;font-size:14px;padding:10px}header .primary-action{padding:8px 12px;font-size:14px}.floating-filters{top:70px}#explorePanel{top:auto;bottom:95px;max-height:46%;width:calc(100% - 24px)}.app-nav button,.app-nav a{font-size:12px}.maplibregl-ctrl-top-right{top:135px}.emergency-button{bottom:100px}.gps-panel,.layer-panel{max-height:46%}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 html[data-theme=dark] .primary-action{background:#326e4e;color:#fff}
+
+/* High contrast location and route anchors. */
+.selected-place-marker,.trip-waypoint{display:block;white-space:nowrap;border:3px solid white;border-radius:22px;padding:8px 12px;color:#fff;background:#22533e;font-weight:800;font-size:13px;box-shadow:0 2px 8px #0005;text-shadow:0 1px 2px #0005;max-width:230px;overflow:hidden;text-overflow:ellipsis}.selected-place-marker{background:#a85c13;pointer-events:none}.trip-start{background:#176c43}.trip-finish{background:#a92735}.trip-via{background:#2469a6}

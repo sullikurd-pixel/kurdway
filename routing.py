@@ -2,6 +2,7 @@
 import json
 import math
 import os
+from typing import Literal
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import URLError
 from fastapi import APIRouter, HTTPException, Request as APIRequest
@@ -18,6 +19,7 @@ class Point(BaseModel):
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     points: list[Point] = Field(min_length=2, max_length=12)
+    activity: Literal["walking","hiking","cycling","mtb","running"] = "hiking"
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -113,10 +115,12 @@ def normalize_brouter(data, plan):
             "source":"Local BRouter / OpenStreetMap",
             "verification":"unverified", "elevation_profile":None}
 
+BROUTER_PROFILES = {'walking':'hiking-mountain','hiking':'hiking-mountain','cycling':'trekking','mtb':'mtb','running':'hiking-mountain'}
+
 def calculate_brouter(plan):
     from urllib.parse import urlencode
     params = urlencode({"lonlats":"|".join(f"{p.lon},{p.lat}" for p in plan.points),
-                        "profile":"hiking-mountain","alternativeidx":"0","format":"geojson"})
+                        "profile":BROUTER_PROFILES[plan.activity],"alternativeidx":"0","format":"geojson"})
     req = Request("http://127.0.0.1:17777/brouter?" + params)
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=25) as response:
@@ -133,7 +137,7 @@ def calculate(plan):
     # Fixed loopback endpoint: no arbitrary URL, redirects or proxy.
     if os.environ.get("KURDWAY_VALHALLA_ENABLED")!="1":
         raise HTTPException(503,"Local Valhalla is not configured")
-    payload={"locations":[p.model_dump() for p in plan.points],"costing":"pedestrian",
+    payload={"locations":[p.model_dump() for p in plan.points],"costing":"bicycle" if plan.activity in ("cycling","mtb") else "pedestrian",
              "units":"kilometers","language":"en-US","shape_format":"polyline6"}
     req=Request("http://127.0.0.1:8002/route",data=json.dumps(payload).encode(),
                 headers={"Content-Type":"application/json"})

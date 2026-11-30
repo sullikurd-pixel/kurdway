@@ -65,19 +65,20 @@ el('pickWaypoint').onclick=()=>{
 };
 el('undoWaypoint').onclick=()=>{invalidate();destination=null;points.pop();refresh();msg('Waypoint removed.');};
 el('clearRoute').onclick=()=>{invalidate();destination=null;points=[];refresh();msg('Route cleared.');};
+el('routeActivity').onchange=()=>{invalidate();refresh();msg('Activity changed. Calculate the route again.');};
 el('calculateRoute').onclick=async()=>{
  if(points.length<2||request)return;
  destination=null;
  invalidate();const gen=revision;const ctrl=new AbortController();request=ctrl;refresh();msg('Calculating on local routing engine…');
  const timer=setTimeout(()=>ctrl.abort(),30000);
  try{
- const res=await fetch('/api/routes/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points}),signal:ctrl.signal,credentials:'omit',cache:'no-store'});
+ const res=await fetch('/api/routes/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points,activity:el('routeActivity').value}),signal:ctrl.signal,credentials:'omit',cache:'no-store'});
  const data=await res.json();
  if(gen!==revision)return;
  if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Route request failed');
  if(data.geometry?.type!=='MultiLineString'||!Array.isArray(data.geometry.coordinates)||!Number.isFinite(data.distance_m)||!Number.isFinite(data.duration_s))throw Error('Invalid route response');
  route=data;refresh();
- msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated'+(Number.isFinite(data.ascent_m)?' · ↑ '+data.ascent_m+' m':'')+' · '+data.source+' · Unverified route. Check access and hazards. Follow map only; no turn-by-turn guidance.');
+ msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated'+(el('routeActivity').value==='running'?' (walking pace)':'')+(Number.isFinite(data.ascent_m)?' · ↑ '+data.ascent_m+' m':'')+' · '+data.source+' · Unverified route. Check access and hazards. Follow map only; no turn-by-turn guidance.');
  for(const step of data.instructions||[]){const li=document.createElement('li');li.textContent=step.instruction+' · '+step.distance_m+' m';el('routeInstructions').append(li);}
  const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});
  }catch(e){if(gen===revision)msg(e.name==='AbortError'?'Route calculation timed out.':e.message);}

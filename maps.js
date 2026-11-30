@@ -18,7 +18,7 @@ function applyActivity(){
  if(!ready)return;
  for(const [kind,ids] of Object.entries(activityLayers))for(const id of ids)if(map.getLayer(id))map.setLayoutProperty(id,'visibility',outdoorActivity==='all'||outdoorActivity===kind?'visible':'none');
 }
-const activityHelp={all:'Explore mapped places and trails.',mountain:'Mountain points are not verified hiking routes.',hiking:'Mapped paths and tracks; access and difficulty unknown.',camping:'Mapped campsites only. Permission and conditions unknown.',cycling:'Mapped cycleways only; bicycle routing is not available.',heritage:'Mapped cultural attractions. Access and opening hours may be unknown.',family:'Mapped picnic and recreation places. Family suitability is not verified.'};
+const activityHelp={all:'Explore mapped places and trails.',mountain:'Mountain points are not verified hiking routes.',hiking:'Mapped paths and tracks; access and difficulty unknown.',camping:'Mapped campsites only. Permission and conditions unknown.',cycling:'Mapped cycleways. Select cycling in Plan trip for local route calculation.',heritage:'Mapped cultural attractions. Access and opening hours may be unknown.',family:'Mapped picnic and recreation places. Family suitability is not verified.'};
 document.querySelectorAll('[data-activity]').forEach(b=>b.onclick=()=>{
  outdoorActivity=b.dataset.activity;
  document.querySelectorAll('[data-activity]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
@@ -314,10 +314,11 @@ function renderNearby(){
  if(km<=100)candidates.push({f,km});
  }
  candidates.sort((a,b)=>a.km-b.km);
- by('nearbyStatus').textContent=candidates.length?candidates.length+' catalogue mountains within 100 km · straight-line distance · incomplete coverage.':'No catalogue mountains within 100 km. Coverage is incomplete.';
- for(const {f,km} of candidates.slice(0,12)){
+ if(ready&&map.getLayer('kw-source-peaks')){for(const f of map.queryRenderedFeatures({layers:['kw-source-peaks']})){const c=f.geometry?.coordinates;if(f.geometry?.type!=='Point'||!c?.every(Number.isFinite))continue;const km=nearbyDistance(nearbyPosition,c),key=c.map(v=>v.toFixed(4)).join(',');if(km<=100&&!seen.has(key)){seen.add(key);candidates.push({f,km,vector:true});}}candidates.sort((a,b)=>a.km-b.km);}
+ by('nearbyStatus').textContent=candidates.length?candidates.length+' mapped mountains within 100 km · straight-line distance · incomplete coverage.':'No nearby mountains in the loaded map or regional catalogue. Move or zoom the map.';
+ for(const {f,km,vector} of candidates.slice(0,12)){
  const b=document.createElement('button');b.textContent=name(f)+' · '+km.toFixed(1)+' km away';
- b.onclick=()=>{showProfile(f);if(ready)map.flyTo({center:f.geometry.coordinates,zoom:12});};out.append(b);
+ b.onclick=()=>{if(vector)showOutdoorFeature(f,'Mountain');else showProfile(f);if(ready)map.flyTo({center:f.geometry.coordinates,zoom:12});};out.append(b);
  }
 }
 function clearNearby(){nearbyGeneration++;if(nearbyWatch!==null){navigator.geolocation.clearWatch(nearbyWatch);nearbyWatch=null;}nearbyPosition=null;if(nearbyMarker){nearbyMarker.remove();nearbyMarker=null;}nearbyCentered=false;by('nearbyLocate').disabled=false;renderNearby();by('nearbyStatus').textContent='Location cleared.';}

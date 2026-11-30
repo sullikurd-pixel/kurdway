@@ -36,6 +36,7 @@ function refresh(){
  draw();
 }
 function invalidate(){
+ stopVoiceTrip();
  originGeneration++;
  revision++;if(request)request.abort();request=null;route=null;el('routeInstructions').replaceChildren();el('routeElevation').replaceChildren();el('routeElevation').hidden=true;
 }
@@ -52,7 +53,7 @@ el('routeOriginGPS').onclick=()=>{
  navigator.geolocation.getCurrentPosition(pos=>{if(gen!==originGeneration)return;const p={lon:pos.coords.longitude,lat:pos.coords.latitude};if(!validPoint(p)||pos.coords.accuracy>100){msg('GPS accuracy insufficient. Choose start on map.');return;}setOrigin(p);},()=>{if(gen===originGeneration)msg('GPS unavailable. Choose start on map.');},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
 };
 el('routeOriginMap').onclick=()=>{if(!destination||picking||!ready)return;originGeneration++;picking=true;openPanel(null);map.getCanvas().style.cursor='crosshair';const cancel=()=>{picking=false;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);};const key=e=>{if(e.key==='Escape'){cancel();openPanel('planPanel');}};const choose=e=>{cancel();setOrigin({lat:e.lngLat.lat,lon:e.lngLat.wrap().lng});};map.on('click',choose);document.addEventListener('keydown',key);};
-el('followRoute').onclick=()=>{if(!route)return;openPanel('gpsPanel');if(tripStart===null)startGPS();else if(tripEnd===null&&gpsWatch===null)resumeGPS();else if(tripEnd!==null)gpsStatus('Export and clear the finished recording before starting another.');};
+el('followRoute').onclick=()=>{if(!route)return;if(tripEnd!==null){openPanel('gpsPanel');gpsStatus('Export and clear the finished recording before starting another.');return;}if(!gpsAllowed()){msg('GPS unavailable. Check location permission.');return;}if(tripStart===null)startGPS();else if(gpsWatch===null)resumeGPS();if(gpsWatch!==null){startVoiceTrip();openPanel(null);}};
 el('pickWaypoint').onclick=()=>{
  if(picking)return;
  if(!ready){msg('Map is not ready');return;}
@@ -240,6 +241,35 @@ el('quickAB').onclick=()=>{
  const choose=e=>{const p={lat:e.lngLat.lat,lon:e.lngLat.wrap().lng};if(!validPoint(p))return;if(!endpointDraft.From){endpointSet('From',p);points=[p];refresh();el('quickAB').textContent='Tap destination B';endpointMsg('Now tap destination B.');return;}cancel();endpointSet('To',p);};
  map.on('click',choose);document.addEventListener('keydown',key);window.addEventListener('pagehide',cancel,{once:true});
 };
+
+// Local device speech only. These are route summaries and GPS proximity alerts, not turn instructions.
+const speech=window.speechSynthesis;
+const voiceText={
+ en:{ready:'Voice guidance is ready.',start:(km,min)=>'Route is '+km+' kilometres. Estimated time '+min+' minutes.',off:'You may be off the route. Check the map.',end:'You are near the mapped end of the route. Check your destination.'},
+ nb:{ready:'Stemmeveiledning er klar.',start:(km,min)=>'Ruten er '+km+' kilometer. Beregnet tid '+min+' minutter.',off:'Du kan ha gått utenfor ruten. Sjekk kartet.',end:'Du er nær rutens kartlagte sluttpunkt. Kontroller destinasjonen.'},
+ sv:{ready:'Röstvägledning är klar.',start:(km,min)=>'Rutten är '+km+' kilometer. Beräknad tid '+min+' minuter.',off:'Du kan ha avvikit från rutten. Kontrollera kartan.',end:'Du är nära ruttens slutpunkt på kartan. Kontrollera destinationen.'},
+ ckb:{ready:'ڕێنمایی دەنگی ئامادەیە.',start:(km,min)=>'درێژی ڕێگاکە '+km+' کیلۆمەترە. کاتی خەمڵێنراو '+min+' خولەکە.',off:'لەوانەیە لە ڕێگاکە دوور کەوتبیتەوە. نەخشەکە بپشکنە.',end:'لە نزیک کۆتایی ڕێگاکەیت. شوێنی مەبەستەکە بپشکنە.'},
+ ku:{ready:'Rêberiya dengî amade ye.',start:(km,min)=>'Rê '+km+' kîlometre ye. Dema texmînî '+min+' deqe ye.',off:'Dibe ku tu ji rê derketibî. Nexşeyê kontrol bike.',end:'Tu nêzî dawiya rê yî. Cihê armancê kontrol bike.'},
+ fa:{ready:'راهنمای صوتی آماده است.',start:(km,min)=>'مسیر '+km+' کیلومتر است. زمان تقریبی '+min+' دقیقه است.',off:'ممکن است از مسیر خارج شده باشید. نقشه را بررسی کنید.',end:'به انتهای مسیر روی نقشه نزدیک شده‌اید. مقصد را بررسی کنید.'},
+ ar:{ready:'الإرشاد الصوتي جاهز.',start:(km,min)=>'طول المسار '+km+' كيلومتر. الوقت المقدر '+min+' دقيقة.',off:'قد تكون خارج المسار. تحقق من الخريطة.',end:'أنت قريب من نهاية المسار على الخريطة. تحقق من وجهتك.'},
+ tr:{ready:'Sesli rehber hazır.',start:(km,min)=>'Rota '+km+' kilometre. Tahmini süre '+min+' dakika.',off:'Rotadan sapmış olabilirsiniz. Haritayı kontrol edin.',end:'Haritadaki rota bitişine yaklaştınız. Hedefinizi kontrol edin.'}
+};
+let voiceTrip=null;
+function voiceLang(){const l=el('voiceLanguage').value;return l==='auto'?el('language').value:l;}
+function localVoice(){const l=voiceLang();const aliases=l==='nb'?['nb','no']:l==='ku'?['ku','kmr']:[l];return speech?.getVoices().find(v=>v.localService&&aliases.includes(v.lang.toLowerCase().split(/[-_]/)[0]));}
+function voiceState(){const v=localVoice();el('voiceStatus').textContent=!el('voiceEnabled').checked?'Voice off':v?'Local voice: '+v.name+' · route summaries and proximity alerts only.':'No matching local voice installed for this language. Text guidance remains available.';return v;}
+function sayVoice(key,...args){if(!el('voiceEnabled').checked||!speech)return;const v=voiceState(),t=voiceText[voiceLang()];if(!v||!t)return;const value=typeof t[key]==='function'?t[key](...args):t[key];if(!value)return;const u=new SpeechSynthesisUtterance(value);u.voice=v;u.lang=v.lang;u.onerror=()=>{el('voiceStatus').textContent='Speech unavailable. Check device voice settings.';};speech.cancel();speech.speak(u);}
+function stopVoiceTrip(){voiceTrip=null;if(speech)speech.cancel();}
+function startVoiceTrip(){if(!route||!Number.isFinite(route.duration_s)||!el('voiceEnabled').checked)return;voiceTrip={route,offCount:0,announcedOff:false,arrived:false,last:0};sayVoice('start',(route.distance_m/1000).toFixed(1),Math.round(route.duration_s/60));}
+function segmentGap(p,a,b){const k=Math.PI/180*6371000,c=Math.cos(p[1]*Math.PI/180);const xy=q=>[(((q[0]-p[0]+540)%360)-180)*k*c,(q[1]-p[1])*k];const x=xy(a),y=xy(b),dx=y[0]-x[0],dy=y[1]-x[1],t=Math.max(0,Math.min(1,-(x[0]*dx+x[1]*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x[0]+t*dx,x[1]+t*dy);}
+window.addEventListener('kurdway:gps-fix',e=>{const v=voiceTrip,p=e.detail;if(!v||!el('voiceEnabled').checked||gpsWatch===null||p.accuracy>30||Date.now()-p.time>15000||Date.now()-v.last<3000)return;v.last=Date.now();const pt=[p.longitude,p.latitude],lines=v.route.geometry.coordinates;let gap=Infinity;for(const line of lines)for(let i=1;i<line.length;i++)gap=Math.min(gap,segmentGap(pt,line[i-1],line[i]));const last=lines[lines.length-1],end=last[last.length-1];if(!v.arrived&&distance(pt,end)<=25&&gap<=30){v.arrived=true;sayVoice('end');return;}if(v.arrived)return;if(gap>Math.max(60,p.accuracy*2)){v.offCount++;if(v.offCount>=3&&!v.announcedOff){v.announcedOff=true;sayVoice('off');}}else if(gap<35){v.offCount=0;v.announcedOff=false;}});
+el('voiceEnabled').onchange=()=>{if(!el('voiceEnabled').checked)stopVoiceTrip();voiceState();if(el('voiceEnabled').checked)sayVoice('ready');};
+el('voiceLanguage').onchange=()=>{if(speech)speech.cancel();try{localStorage.setItem('kurdway-voice-language',el('voiceLanguage').value);}catch(e){}voiceState();};
+el('language').addEventListener('change',()=>{if(speech)speech.cancel();voiceState();});
+el('voiceTest').onclick=()=>{el('voiceEnabled').checked=true;voiceState();sayVoice('ready');};
+try{const l=localStorage.getItem('kurdway-voice-language');if([...el('voiceLanguage').options].some(o=>o.value===l))el('voiceLanguage').value=l;}catch(e){}
+if(speech?.addEventListener)speech.addEventListener('voiceschanged',voiceState);
+window.addEventListener('pagehide',stopVoiceTrip);window.addEventListener('kurdway:gps-stop',stopVoiceTrip);voiceState();
 
 el('importGPX').onchange=async()=>{
  const file=el('importGPX').files[0];el('importGPX').value='';if(!file)return;

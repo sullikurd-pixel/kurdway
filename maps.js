@@ -214,7 +214,7 @@ if(by('gpsRecovery'))by('gpsRecovery').onchange=()=>{if(by('gpsRecovery').checke
 function freezeClock(){if(activeSince!==null){activeMs+=Math.max(0,performance.now()-activeSince);activeSince=null;}}
 function releaseWatch(){gpsGeneration++;if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;}}
 function pauseGPS(){releaseWatch();freezeClock();updateTrip();saveRecovery();gpsStatus('Paused. No track points recorded during pause.');}
-function stopGPS(){releaseWatch();freezeClock();if(tripStart!==null&&tripEnd===null)tripEnd=performance.now();updateTrip();saveRecovery();gpsStatus('Finished. Export or clear to start another hike.');}
+function stopGPS(){window.dispatchEvent(new Event('kurdway:gps-stop'));releaseWatch();freezeClock();if(tripStart!==null&&tripEnd===null)tripEnd=performance.now();updateTrip();saveRecovery();gpsStatus('Finished. Export or clear to start another hike.');}
 function trackFeatures(){
  const groups=new Map();
  for(const p of gpsPoints){if(!groups.has(p.segment))groups.set(p.segment,[]);groups.get(p.segment).push([p.longitude,p.latitude]);}
@@ -237,7 +237,7 @@ function beginWatch(){
  if(gpsPoints.length>=GPS_LIMIT){stopGPS();gpsStatus('Track limit reached. Export and clear.');return;}
  if(activeSince===null)activeSince=performance.now();updateTrip();
  const first=gpsPoints.length===0;
- gpsPoints.push({longitude,latitude,accuracy,time:pos.timestamp,segment,leg:tripLeg});saveRecovery();
+ gpsPoints.push({longitude,latitude,accuracy,time:pos.timestamp,segment,leg:tripLeg});window.dispatchEvent(new CustomEvent('kurdway:gps-fix',{detail:{longitude,latitude,accuracy,time:pos.timestamp}}));saveRecovery();
  by('gpsExport').disabled=false;
  if(ready){try{
  if(!gpsMarker)gpsMarker=new maplibregl.Marker({color:'#1479d2'}).setLngLat([longitude,latitude]).addTo(map);else gpsMarker.setLngLat([longitude,latitude]);

@@ -5,6 +5,7 @@ from database import initialize
 from geography import router as geography_router, init_geography
 from places_catalogue import router as places_router, initialize_places
 from weather import router as weather_router
+from routing import router as routing_router
 from admin import router as admin_router
 from account import router as account_router
 from customer import router as customer_router
@@ -29,6 +30,7 @@ app.include_router(customer_router)
 app.include_router(geography_router)
 app.include_router(places_router)
 app.include_router(weather_router)
+app.include_router(routing_router)
 
 @app.get("/api/health")
 def health():
@@ -55,7 +57,7 @@ def favicon():
 
 @app.get("/{name}")
 def asset(name: str):
-    if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js", "maps.html", "maps.css", "maps.js", "maps-ui.js", "maps.webmanifest", "maps-sw.js", "places-ui.js"}:
+    if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js", "maps.html", "maps.css", "maps.js", "maps-ui.js", "maps.webmanifest", "maps-sw.js", "places-ui.js", "route-ui.js"}:
         raise HTTPException(status_code=404)
     path = ROOT / name
     if not path.is_file() or path.is_symlink():

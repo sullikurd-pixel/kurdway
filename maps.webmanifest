@@ -1,0 +1,18 @@
+{
+  "id": "/maps",
+  "name": "KURDWAY",
+  "short_name": "KURDWAY",
+  "start_url": "/maps",
+  "scope": "/maps",
+  "display": "standalone",
+  "background_color": "#183d2d",
+  "theme_color": "#183d2d",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

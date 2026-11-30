@@ -106,3 +106,5 @@ html[data-theme=dark] .primary-action{background:#326e4e;color:#fff}
 
 /* Place cards and unmistakable favorites. */
 #profile .favorite-action{background:#fff8e4;color:#785019;border:1px solid #d6ad61;font-size:17px}#profile .favorite-action[aria-pressed=true]{background:#e8bc5c;color:#35260e}.photo-placeholder{display:grid;place-items:center;min-height:112px;background:linear-gradient(145deg,#d9e8d2,#82a993);border-radius:8px;color:#254d37;font-size:58px}.mountain-photo{padding:8px}.mountain-photo p{margin:8px 0 0}.mountain-photo a{display:block;margin-top:8px}#explorePanel:has(#profile:not([hidden])){bottom:155px;max-height:none}#profile h2{overflow-wrap:anywhere}@media(max-width:700px){#explorePanel:has(#profile:not([hidden])){max-height:42%;bottom:155px}}
+
+.summit-photo{display:block;width:100%;height:auto;max-height:210px;object-fit:cover;border-radius:10px}#gpsStatus{font-weight:600;overflow-wrap:anywhere}

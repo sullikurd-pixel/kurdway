@@ -26,7 +26,7 @@ window.addEventListener('kurdway:plan-place',e=>{
  resetEndpoints();invalidate();destination=null;points.push({lon:c[0],lat:c[1]});refresh();msg(points.length===1?'Start added. Select your next waypoint.':'Waypoint added. Save or calculate the route.');
 });
 function refresh(){
- el('followRoute').disabled=!route;
+ el('followRoute').disabled=!route;el('followRoute').hidden=!route;
  el('routeOriginGPS').hidden=el('routeOriginMap').hidden=!destination;
  el('waypoints').replaceChildren();
  points.forEach((p,i)=>{const li=document.createElement('li');li.textContent=(i===0?'Start':i===points.length-1?'Destination':'Via')+' · '+p.lat.toFixed(5)+', '+p.lon.toFixed(5);for(const [label,action,disabled] of [['↑',()=>{[points[i-1],points[i]]=[points[i],points[i-1]];},i===0],['↓',()=>{[points[i+1],points[i]]=[points[i],points[i+1]];},i===points.length-1],['Remove',()=>points.splice(i,1),false]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.setAttribute('aria-label',label+' waypoint '+(i+1));b.onclick=()=>{resetEndpoints();invalidate();action();refresh();if(points.length>=2)el('calculateRoute').click();};li.append(b);}el('waypoints').append(li);});
@@ -69,7 +69,7 @@ el('routeActivity').onchange=()=>{invalidate();refresh();if(points.length>=2)el(
 el('calculateRoute').onclick=async()=>{
  if(points.length<2||request)return;
  destination=null;
- invalidate();const gen=revision;const ctrl=new AbortController();request=ctrl;refresh();msg('Calculating on local routing engine…');
+ invalidate();el('buildEndpoints').hidden=true;const gen=revision;const ctrl=new AbortController();request=ctrl;refresh();msg('Calculating on local routing engine…');
  const timer=setTimeout(()=>ctrl.abort(),30000);
  try{
  const res=await fetch('/api/routes/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points,activity:el('routeActivity').value}),signal:ctrl.signal,credentials:'omit',cache:'no-store'});
@@ -81,7 +81,7 @@ el('calculateRoute').onclick=async()=>{
  msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated'+(el('routeActivity').value==='running'?' (walking pace)':'')+(Number.isFinite(data.ascent_m)?' · ↑ '+data.ascent_m+' m':'')+' · '+data.source+' · Unverified route. Check access and hazards. Follow map only; no turn-by-turn guidance.');
  for(const step of data.instructions||[]){const li=document.createElement('li');li.textContent=step.instruction+' · '+step.distance_m+' m';el('routeInstructions').append(li);}
  const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});
- }catch(e){if(gen===revision)msg(e.name==='AbortError'?'Route calculation timed out.':e.message);}
+ }catch(e){if(gen===revision){msg(e.name==='AbortError'?'Route calculation timed out.':e.message);el('buildEndpoints').hidden=!endpointMode;}}
  finally{clearTimeout(timer);if(gen===revision){request=null;refresh();}}
 };
 el('exportRoute').onclick=()=>{
@@ -161,13 +161,15 @@ function profile(data){
 }
 // Explicit A-to-B draft; only the build action replaces the active plan.
 const endpointDraft={From:null,To:null};
-let endpointGeneration=0, endpointMode=false, autoTimer=null;
+let endpointGeneration=0, endpointMode=false, autoTimer=null, searchTimers={}, cancelMapPick=null;
+el('cancelPick').onclick=()=>{if(cancelMapPick)cancelMapPick();endpointMsg('Map selection cancelled.');};
 function autoEndpoints(){clearTimeout(autoTimer);if(!endpointMode||!endpointDraft.From||!endpointDraft.To)return;autoTimer=setTimeout(()=>buildEndpoints(true),180);}
 function startEndpointMode(){if(endpointMode)return true;if(points.length&&!confirm('Replace the current route? Saved plans are preserved.'))return false;endpointMode=true;return true;}
-function resetEndpoints(){clearTimeout(autoTimer);endpointGeneration++;endpointMode=false;endpointDraft.From=endpointDraft.To=null;for(const side of ['From','To']){el('route'+side).value='';el(side.toLowerCase()+'Results').replaceChildren();}}
+function resetEndpoints(){clearTimeout(autoTimer);for(const t of Object.values(searchTimers))clearTimeout(t);endpointGeneration++;endpointMode=false;endpointDraft.From=endpointDraft.To=null;for(const side of ['From','To']){el('route'+side).value='';el(side.toLowerCase()+'Results').replaceChildren();}}
 function editEndpoint(side){if(!startEndpointMode())return false;clearTimeout(autoTimer);endpointDraft[side]=null;invalidate();refresh();return true;}
 const endpointMsg=s=>el('endpointStatus').textContent=s;
 function endpointSet(side,p,label){
+ clearTimeout(searchTimers[side]);
  if(!validPoint(p)||!startEndpointMode())return;
  endpointDraft[side]={lat:p.lat,lon:p.lon};
  el('route'+side).value=label||p.lat.toFixed(5)+', '+p.lon.toFixed(5);
@@ -201,15 +203,16 @@ function findEndpoint(side){
  endpointMsg(count?'Select a matching place.':'No match in loaded map or catalogue. Move the map, enter coordinates or pick a point.');
 }
 for(const side of ['From','To']){
- el('route'+side).oninput=()=>{endpointGeneration++;if(!editEndpoint(side))return;el(side.toLowerCase()+'Results').replaceChildren();const p=coordinateInput(el('route'+side).value);if(p){endpointDraft[side]=p;autoEndpoints();}};
- el('route'+side).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findEndpoint(side);}};
+ el('route'+side).oninput=()=>{endpointGeneration++;clearTimeout(searchTimers[side]);if(!editEndpoint(side))return;el(side.toLowerCase()+'Results').replaceChildren();const p=coordinateInput(el('route'+side).value);if(p){endpointDraft[side]=p;autoEndpoints();}else if(el('route'+side).value.trim().length>=2){searchTimers[side]=setTimeout(()=>findEndpoint(side),250);}};
+ el('route'+side).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(searchTimers[side]);findEndpoint(side);}};
  el('find'+side).onclick=()=>findEndpoint(side);
  el('map'+side).onclick=()=>{
   if(picking||!ready){endpointMsg('Map unavailable or another point selection is active.');return;}
   if(!startEndpointMode())return;endpointGeneration++;picking=true;openPanel(null);map.getCanvas().style.cursor='crosshair';
-  const cancel=()=>{picking=false;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);window.removeEventListener('pagehide',cancel);};
+  const cancel=()=>{picking=false;cancelMapPick=null;el('cancelPick').hidden=true;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);window.removeEventListener('pagehide',cancel);};
+  cancelMapPick=cancel;el('cancelPick').hidden=false;endpointMsg('Tap '+(side==='From'?'your start':'your destination')+' on the map.');
   const key=e=>{if(e.key==='Escape'){cancel();openPanel('planPanel');}};
-  const choose=e=>{cancel();endpointSet(side,{lat:e.lngLat.lat,lon:e.lngLat.wrap().lng});openPanel('planPanel');};
+  const choose=e=>{cancel();endpointSet(side,{lat:e.lngLat.lat,lon:e.lngLat.wrap().lng});};
   map.on('click',choose);document.addEventListener('keydown',key);window.addEventListener('pagehide',cancel,{once:true});
  };
 }
@@ -225,15 +228,16 @@ function buildEndpoints(automatic=false){
  if(!validPoint(a)||!validPoint(b)){endpointMsg('Select a result or valid coordinates for both endpoints.');return;}
  if(distance([a.lon,a.lat],[b.lon,b.lat])<1){endpointMsg('Choose different start and destination points.');return;}
  if(!startEndpointMode())return;
- endpointGeneration++;invalidate();destination=null;selectedPlan=null;el('planName').value='';el('planDate').value='';points=[a,b];refresh();endpointMsg('Calculating selected A-to-B route locally.');el('calculateRoute').click();
+ endpointGeneration++;invalidate();destination=null;selectedPlan=null;el('planName').value='';el('planDate').value='';points=[a,b];refresh();endpointMsg('');el('calculateRoute').click();
 }
 el('buildEndpoints').onclick=()=>buildEndpoints();
 el('quickAB').onclick=()=>{
  if(picking||!ready||!startEndpointMode())return;
  resetEndpoints();endpointMode=true;invalidate();points=[];selectedPlan=null;refresh();picking=true;openPanel(null);map.getCanvas().style.cursor='crosshair';el('quickAB').textContent='Tap start A';
- const cancel=()=>{picking=false;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);window.removeEventListener('pagehide',cancel);el('quickAB').textContent='A → B';};
+ const cancel=()=>{picking=false;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);window.removeEventListener('pagehide',cancel);el('quickAB').textContent='Pick on map';cancelMapPick=null;el('cancelPick').hidden=true;};
+ cancelMapPick=cancel;el('cancelPick').hidden=false;endpointMsg('Tap start A, then destination B.');
  const key=e=>{if(e.key==='Escape'){cancel();resetEndpoints();openPanel('planPanel');}};
- const choose=e=>{const p={lat:e.lngLat.lat,lon:e.lngLat.wrap().lng};if(!validPoint(p))return;if(!endpointDraft.From){endpointSet('From',p);points=[p];refresh();el('quickAB').textContent='Tap destination B';return;}cancel();endpointSet('To',p);openPanel('planPanel');};
+ const choose=e=>{const p={lat:e.lngLat.lat,lon:e.lngLat.wrap().lng};if(!validPoint(p))return;if(!endpointDraft.From){endpointSet('From',p);points=[p];refresh();el('quickAB').textContent='Tap destination B';endpointMsg('Now tap destination B.');return;}cancel();endpointSet('To',p);};
  map.on('click',choose);document.addEventListener('keydown',key);window.addEventListener('pagehide',cancel,{once:true});
 };
 

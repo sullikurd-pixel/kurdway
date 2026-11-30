@@ -30,3 +30,11 @@ def test_automatic_route_selection_wiring():
     assert "setTimeout(()=>buildEndpoints(true),180)" in script
     assert "el('quickAB').onclick" in script
     assert "Tap destination B" in script
+
+
+def test_simple_directions_layout():
+    html=(ROOT/"maps.html").read_text()
+    directions=html.split('id="simpleDirections"',1)[1].split('</section>',1)[0]
+    for name in ("routeFrom","routeTo","routeActivity","routeStatus","quickAB","cancelPick"):
+        assert 'id="'+name+'"' in directions
+    assert 'id="buildEndpoints" hidden' in directions

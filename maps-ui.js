@@ -1,5 +1,10 @@
 'use strict';
 (()=>{
+ const choice=document.getElementById('activityChoice');
+ choice.onchange=()=>{const b=[...document.querySelectorAll('[data-activity]')].find(x=>x.dataset.activity===choice.value);if(b)b.click();};
+ document.getElementById('quickPlan').onclick=()=>openPanel('planPanel');
+ document.getElementById('quickFilter').onclick=()=>openPanel(document.getElementById('explorePanel').hidden?'explorePanel':null);
+ document.getElementById('quickLocate').onclick=()=>{if(!nearbyEnabled){openPanel('explorePanel');document.getElementById('nearbyExplore').open=true;return;}if(nearbyPosition&&ready){map.easeTo({center:nearbyPosition,zoom:Math.max(11,map.getZoom())});}else{locateNearby();openPanel('explorePanel');document.getElementById('nearbyExplore').open=true;}};
  const root=document.documentElement, theme=document.getElementById('themeChoice');
  const media=window.matchMedia('(prefers-color-scheme: dark)');
  function apply(){

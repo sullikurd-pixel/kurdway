@@ -78,3 +78,5 @@ header select{margin-inline-start:0}
 #placesResults button{text-align:start}
 html[data-theme=dark] .activity-bar{background:#172a21}
 @media(max-width:700px){header #search{order:5;flex-basis:100%;max-width:none}header strong{display:none}.activity-bar{gap:5px;padding:6px 8px}.activity-bar button{padding:7px 12px}#explorePanel{top:auto;bottom:110px;max-height:55%;width:calc(100% - 24px)}}
+
+.activity-hint{flex:none;margin:0;padding:4px 12px 7px;font-size:12px;line-height:1.35;background:#eef2eb}html[data-theme=dark] .activity-hint{background:#172a21;color:#edf6ef}

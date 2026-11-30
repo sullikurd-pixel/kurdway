@@ -63,6 +63,34 @@ el('exportRoute').onclick=()=>{
  const xml='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="KURDWAY" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Unverified KURDWAY track</name>'+segments+'</trk></gpx>';
  const url=URL.createObjectURL(new Blob([xml],{type:'application/gpx+xml'}));const a=document.createElement('a');a.href=url;a.download='kurdway-planned-route.gpx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+
+const planKey='kurdway-saved-plans-v1';
+const notice=s=>el('planNotice').textContent=s;
+let selectedPlan=null;
+function validPoint(p){return p&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180;}
+function readPlans(){
+ const raw=localStorage.getItem(planKey)||'[]';
+ if(raw.length>150000)throw Error('Storage limit');
+ const list=JSON.parse(raw);
+ if(!Array.isArray(list)||list.length>50)throw Error('Invalid saved plans');
+ return list.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&p.name.length<=80&&typeof p.date==='string'&&(!p.date||/^\d{4}-\d{2}-\d{2}$/.test(p.date))&&Array.isArray(p.points)&&p.points.length>=1&&p.points.length<=12&&p.points.every(validPoint));
+}
+function listPlans(){
+ const select=el('savedPlans');select.replaceChildren(new Option('Choose a plan',''));
+ try{for(const p of readPlans())select.add(new Option(p.name+(p.date?' · '+p.date:''),p.id));select.value=selectedPlan||'';}catch(e){notice('Saved plans unavailable.');}
+}
+el('savePlan').onclick=()=>{
+ const name=el('planName').value.trim(),date=el('planDate').value;
+ if(!name||!points.length){notice('Enter a trip name and add at least one waypoint. Imported GPX can be exported separately.');return;}
+ try{const plans=readPlans(),id=selectedPlan||crypto.randomUUID();const entry={id,name,date,points:points.map(p=>({lat:p.lat,lon:p.lon}))};const next=plans.filter(p=>p.id!==id);if(next.length>=50)throw Error('Maximum 50 saved plans');next.push(entry);localStorage.setItem(planKey,JSON.stringify(next));selectedPlan=id;listPlans();notice('Trip plan saved locally. Route calculation is not saved.');}catch(e){notice('Unable to save: '+e.message);}
+};
+el('loadPlan').onclick=()=>{
+ try{const p=readPlans().find(p=>p.id===el('savedPlans').value);if(!p){notice('Choose a saved plan.');return;}invalidate();selectedPlan=p.id;points=p.points.map(x=>({lat:x.lat,lon:x.lon}));el('planName').value=p.name;el('planDate').value=p.date;refresh();if(ready){const bounds=new maplibregl.LngLatBounds();points.forEach(x=>bounds.extend([x.lon,x.lat]));map.fitBounds(bounds,{padding:70,maxZoom:15});}notice('Saved waypoints opened. Calculate route when routing is available.');}catch(e){notice('Unable to open saved plan.');}
+};
+el('newPlan').onclick=()=>{if(points.length&&!confirm('Start a new plan? Unsaved edits will be discarded.'))return;invalidate();points=[];selectedPlan=null;el('planName').value='';el('planDate').value='';listPlans();refresh();notice('New trip plan.');};
+el('deletePlan').onclick=()=>{const id=el('savedPlans').value;if(!id||!confirm('Delete this saved plan from this browser?'))return;try{localStorage.setItem(planKey,JSON.stringify(readPlans().filter(p=>p.id!==id)));if(selectedPlan===id)selectedPlan=null;listPlans();notice('Saved plan deleted.');}catch(e){notice('Unable to delete plan.');}};
+listPlans();
+
 function distance(a,b){
  const rad=Math.PI/180, dlat=(b[1]-a[1])*rad,dlon=(b[0]-a[0])*rad;
  const h=Math.sin(dlat/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin(dlon/2)**2;

@@ -1,0 +1,66 @@
+'use strict';
+(()=>{
+const el=id=>document.getElementById(id);
+let points=[],route=null,markers=[],picking=false,request=null,revision=0;
+const msg=s=>el('routeStatus').textContent=s;
+const empty=()=>({type:'FeatureCollection',features:[]});
+function draw(){
+ if(!ready||!map)return;
+ if(!map.getSource('kw-planned-route')){
+  map.addSource('kw-planned-route',{type:'geojson',data:empty()});
+  map.addLayer({id:'kw-planned-route-line',type:'line',source:'kw-planned-route',paint:{'line-color':'#8627c9','line-width':5,'line-opacity':0.9}});
+ }
+ map.getSource('kw-planned-route').setData(route?{type:'Feature',properties:{},geometry:route.geometry}:empty());
+ for(const marker of markers)marker.remove();markers=[];
+ points.forEach((p,i)=>{
+ const b=document.createElement('span');b.textContent=String(i+1);b.style.cssText='background:#fff;color:#183d2d;border:2px solid #183d2d;border-radius:50%;padding:5px;font-weight:bold';
+ markers.push(new maplibregl.Marker({element:b}).setLngLat([p.lon,p.lat]).addTo(map));
+ });
+}
+function refresh(){
+ el('waypoints').replaceChildren();
+ points.forEach((p,i)=>{const li=document.createElement('li');li.textContent=(i===0?'Start':i===points.length-1?'Destination':'Via')+' · '+p.lat.toFixed(5)+', '+p.lon.toFixed(5);el('waypoints').append(li);});
+ el('calculateRoute').disabled=points.length<2||!!request;
+ el('undoWaypoint').disabled=!points.length;
+ el('exportRoute').disabled=!route;
+ draw();
+}
+function invalidate(){
+ revision++;if(request)request.abort();request=null;route=null;el('routeInstructions').replaceChildren();
+}
+el('pickWaypoint').onclick=()=>{
+ if(!ready){msg('Map is not ready');return;}
+ if(points.length>=12){msg('Maximum 12 waypoints');return;}
+ picking=true;openPanel(null);map.getCanvas().style.cursor='crosshair';
+ const cancel=()=>{picking=false;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);};
+ const key=e=>{if(e.key==='Escape'){cancel();openPanel('planPanel');}};
+ const choose=e=>{if(!picking)return;cancel();invalidate();points.push({lat:e.lngLat.lat,lon:e.lngLat.wrap().lng});refresh();openPanel('planPanel');msg('Point added. Calculate or add another point.');};
+ document.addEventListener('keydown',key);map.on('click',choose);
+};
+el('undoWaypoint').onclick=()=>{invalidate();points.pop();refresh();msg('Waypoint removed.');};
+el('clearRoute').onclick=()=>{invalidate();points=[];refresh();msg('Route cleared.');};
+el('calculateRoute').onclick=async()=>{
+ if(points.length<2||request)return;
+ invalidate();const gen=revision;const ctrl=new AbortController();request=ctrl;refresh();msg('Calculating on local routing engine…');
+ const timer=setTimeout(()=>ctrl.abort(),30000);
+ try{
+ const res=await fetch('/api/routes/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points}),signal:ctrl.signal,credentials:'omit',cache:'no-store'});
+ const data=await res.json();
+ if(gen!==revision)return;
+ if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Route request failed');
+ if(data.geometry?.type!=='MultiLineString'||!Array.isArray(data.geometry.coordinates)||!Number.isFinite(data.distance_m)||!Number.isFinite(data.duration_s))throw Error('Invalid route response');
+ route=data;refresh();
+ msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated · Unverified OSM route. Check access and hazards. Elevation profile unavailable.');
+ for(const step of data.instructions||[]){const li=document.createElement('li');li.textContent=step.instruction+' · '+step.distance_m+' m';el('routeInstructions').append(li);}
+ const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});
+ }catch(e){if(gen===revision)msg(e.name==='AbortError'?'Route calculation timed out.':e.message);}
+ finally{clearTimeout(timer);if(gen===revision){request=null;refresh();}}
+};
+el('exportRoute').onclick=()=>{
+ if(!route)return;
+ const segments=route.geometry.coordinates.map(line=>'<trkseg>'+line.map(p=>'<trkpt lat="'+p[1]+'" lon="'+p[0]+'"/>').join('')+'</trkseg>').join('');
+ const xml='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="KURDWAY" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Unverified planned walking route</name>'+segments+'</trk></gpx>';
+ const url=URL.createObjectURL(new Blob([xml],{type:'application/gpx+xml'}));const a=document.createElement('a');a.href=url;a.download='kurdway-planned-route.gpx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+refresh();
+})();

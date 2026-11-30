@@ -34,6 +34,30 @@ function selectPlace(f,title){
  const badge=document.createElement('div');badge.className='selected-place-marker';badge.textContent='★ '+title;
  selectedPlaceMarker=new maplibregl.Marker({element:badge,anchor:'bottom'}).setLngLat(c).addTo(map);
 }
+const favoriteKey='kurdway-map-favorites-v1';
+function readMapFavorites(){
+ const raw=localStorage.getItem(favoriteKey)||'[]';
+ if(raw.length>200000)throw Error('Storage limit');
+ const a=JSON.parse(raw);
+ if(!Array.isArray(a)||a.length>500)throw Error('Invalid favorites');
+ return a.filter(x=>x&&typeof x.key==='string'&&typeof x.title==='string'&&Array.isArray(x.coordinates)&&x.coordinates.length===2&&x.coordinates.every(Number.isFinite)&&Math.abs(x.coordinates[0])<=180&&Math.abs(x.coordinates[1])<=90);
+}
+function addFavoriteAction(panel,f){
+ if(f.geometry?.type!=='Point')return;
+ const c=f.geometry.coordinates;
+ if(!Array.isArray(c)||c.length!==2||!c.every(Number.isFinite)||Math.abs(c[0])>180||Math.abs(c[1])>90)return;
+ const title=panel.querySelector('h2')?.textContent||'Saved place',key=c.map(n=>n.toFixed(5)).join(',');
+ const b=document.createElement('button');b.className='favorite-action';
+ const status=document.createElement('p');status.setAttribute('role','status');
+ function paint(){try{const saved=readMapFavorites().some(x=>x.key===key);b.textContent=saved?'★ Saved':'☆ Save';b.setAttribute('aria-pressed',String(saved));}catch(e){b.disabled=true;status.textContent='Favorites unavailable.';}}
+ b.onclick=()=>{try{const a=readMapFavorites(),saved=a.some(x=>x.key===key);if(!saved&&a.length>=500)throw Error('Limit');localStorage.setItem(favoriteKey,JSON.stringify(saved?a.filter(x=>x.key!==key):[...a,{key,title:title.slice(0,200),coordinates:c.slice()}]));paint();renderMapFavorites();status.textContent=saved?'Removed from this device.':'Saved on this device.';}catch(e){status.textContent='Unable to update favorites.';}};
+ paint();panel.append(b,status);
+}
+function renderMapFavorites(){
+ const out=by('mapFavorites');if(!out)return;out.replaceChildren();
+ try{for(const p of readMapFavorites()){const b=document.createElement('button');b.textContent='★ '+p.title;b.onclick=()=>{if(!ready)return;showOutdoorFeature({geometry:{type:'Point',coordinates:p.coordinates},properties:{name:p.title}},'Saved place');map.flyTo({center:p.coordinates,zoom:12});};out.append(b);}if(!out.children.length)out.textContent='No saved places yet.';}catch(e){out.textContent='Saved places unavailable.';}
+}
+renderMapFavorites();
 function addPlanAction(panel,f){
  if(f.geometry?.type!=='Point')return;
  const b=document.createElement('button');b.textContent='Add to trip plan';b.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:plan-place',{detail:f.geometry.coordinates.slice()}));panel.append(b);
@@ -43,10 +67,11 @@ function mountainPhoto(panel,p){
  const file=raw.startsWith('File:')?raw.slice(5):'';
  const box=document.createElement('div');box.className='mountain-photo';
  const note=document.createElement('p');
+ const art=document.createElement('div');art.className='photo-placeholder';art.setAttribute('aria-hidden','true');art.textContent='⛰';box.append(art);
  if(file&&file.length<=240&&!/[\/\\?#<>]/.test(file)&&/\.(jpe?g|png|webp)$/i.test(file)){
  const link=document.createElement('a');link.href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View summit photo and license on Wikimedia Commons';
  note.textContent='Source-linked photo available. Open the source to see the image and attribution.';box.append(note,link);
- }else{note.textContent='No documented summit photo available yet.';box.append(note);}
+ }else{note.textContent='Photo not available yet.';box.append(note);}
  panel.append(box);
 }
 function showOutdoorFeature(f,kind){
@@ -63,7 +88,7 @@ function showOutdoorFeature(f,kind){
  for(const [label,value] of [['Type',kind],['Elevation',p.ele],['Surface',p.surface],['Access',p.access],['Difficulty',p.sac_scale],['Opening hours',p.opening_hours],['Toilets',p.toilets],['Wheelchair access',p.wheelchair],['Coordinates',f.geometry?.type==='Point'?f.geometry.coordinates.map(n=>Number(n).toFixed(5)).reverse().join(', '):null],['Source','OpenStreetMap vector map; not field verified']]){
  const row=document.createElement('p');row.textContent=label+': '+(value??'Unknown');panel.append(row);
  }
- addPlanAction(panel,f);selectPlace(f,title.textContent);panel.hidden=false;openPanel('explorePanel');panel.scrollIntoView({block:'nearest'});
+ addFavoriteAction(panel,f);addPlanAction(panel,f);selectPlace(f,title.textContent);panel.hidden=false;openPanel('explorePanel');by('explorePanel').scrollTop=0;
 }
 function addOutdoorDetails(){
  const style=map.getStyle();
@@ -76,7 +101,7 @@ function addOutdoorDetails(){
  const add=(layer,below)=>{if(!map.getLayer(layer.id))map.addLayer({source,...layer},below);};
  add({id:'kw-walking-paths',type:'line','source-layer':'transportation',minzoom:9,filter:['any',['==',['get','class'],'track'],['all',['==',['get','class'],'path'],['!=',['get','subclass'],'cycleway']]],paint:{'line-color':'#97602d','line-width':width,'line-dasharray':[2,1.4]}},before);
  add({id:'kw-cycleways',type:'line','source-layer':'transportation',minzoom:10,filter:['==',['get','subclass'],'cycleway'],paint:{'line-color':'#087b86','line-width':width,'line-dasharray':[3,1]}},before);
- add({id:'kw-source-peaks',type:'circle','source-layer':'mountain_peak',minzoom:7,paint:{'circle-radius':['interpolate',['linear'],['zoom'],7,6,13,10],'circle-color':'#774b32','circle-stroke-color':'#fff','circle-stroke-width':1}});
+ add({id:'kw-source-peaks',type:'symbol','source-layer':'mountain_peak',minzoom:7,layout:{'icon-image':'kw-mountain','icon-size':1.2,'icon-allow-overlap':true}});
  add({id:'kw-camps',type:'circle','source-layer':'poi',minzoom:10,filter:['any',['==',['get','class'],'camp_site'],['==',['get','subclass'],'camp_site']],paint:{'circle-radius':10,'circle-color':'#bd762c','circle-stroke-color':'white','circle-stroke-width':2}});
  const poiFilter=values=>['any',['in',['get','class'],['literal',values]],['in',['get','subclass'],['literal',values]]];
  const heritageFilter=poiFilter(['castle','ruins','monument','memorial','museum','archaeological_site']);
@@ -241,7 +266,7 @@ function showProfile(f){
  if(value==='Not recorded')continue;const line=document.createElement('p');line.textContent=label+': '+value;panel.append(line);
  }
  if(/^\d+$/.test(p.osm_id||'')){const a=document.createElement('a');a.href='https://www.openstreetmap.org/node/'+p.osm_id;a.textContent='OpenStreetMap source';a.target='_blank';a.rel='noopener noreferrer';panel.append(a);}
- if(p.description){const d=document.createElement('p');d.textContent=p.description;panel.append(d);}addPlanAction(panel,f);panel.hidden=false;panel.scrollIntoView({block:'start'});
+ if(p.description){const d=document.createElement('p');d.textContent=p.description;panel.append(d);}addFavoriteAction(panel,f);addPlanAction(panel,f);panel.hidden=false;by('explorePanel').scrollTop=0;
  const weatherButton=document.createElement('button');weatherButton.textContent='Mountain forecast';
  const weatherResult=document.createElement('div');weatherResult.setAttribute('role','status');
  panel.append(weatherButton,weatherResult);
@@ -320,11 +345,11 @@ try{const l=localStorage.getItem('kurdway-language');if(words[l])by('language').
 by('language').onchange=language;by('search').oninput=()=>{openPanel('explorePanel');render();};by('region').onchange=render;
 for(const id of ['terrain','reset','relief'])by(id).disabled=true;
 try{if(window.maplibregl){try{maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',false).catch(e=>status('RTL text plugin failed: '+e.message));}catch(e){status('RTL text plugin unavailable: '+e.message);}map=new maplibregl.Map({container:'mountainmap',style:'https://tiles.openfreemap.org/styles/liberty',center:[43.5,36.4],zoom:6,maxPitch:70});fitMap();map.addControl(new maplibregl.NavigationControl());map.addControl(new maplibregl.ScaleControl());map.on('error',e=>{if(topoActive&&(e.sourceId==='kw-contours'||String(e.error?.message||'').includes('dem-contour'))){topoFailure();return;}const message=e.error?.message||'Unknown map resource error';console.error('KURDWAY map:',message);status('Map error: '+message);});map.on('load',()=>{try{map.addSource('elevation',{type:'raster-dem',tiles:['https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:15,attribution:'Elevation: AWS Terrain Tiles / Mapzen'});map.addLayer({id:'kw-hillshade',type:'hillshade',source:'elevation',layout:{visibility:'none'},paint:{'hillshade-exaggeration':0.45}} ,map.getStyle().layers.find(l=>l.type==='symbol')?.id);map.addSource('peaks',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterMaxZoom:7,clusterRadius:30});
- const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32;const ctx=canvas.getContext('2d');ctx.beginPath();ctx.moveTo(16,3);ctx.lineTo(30,28);ctx.lineTo(2,28);ctx.closePath();ctx.fillStyle='#22533e';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(16,8);ctx.lineTo(21,17);ctx.lineTo(16,14);ctx.lineTo(11,17);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();map.addImage('kw-mountain',ctx.getImageData(0,0,32,32),{pixelRatio:2});
+ const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32;const ctx=canvas.getContext('2d');ctx.beginPath();ctx.moveTo(16,3);ctx.lineTo(30,28);ctx.lineTo(2,28);ctx.closePath();ctx.fillStyle='#b96825';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(16,8);ctx.lineTo(21,17);ctx.lineTo(16,14);ctx.lineTo(11,17);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();map.addImage('kw-mountain',ctx.getImageData(0,0,32,32),{pixelRatio:1});
  map.addLayer({id:'peak-clusters',type:'circle',source:'peaks',filter:['has','point_count'],paint:{'circle-color':'#22533e','circle-radius':['step',['get','point_count'],17,50,23,200,29],'circle-stroke-color':'#fff','circle-stroke-width':2}});
  map.addLayer({id:'cluster-count',type:'symbol',source:'peaks',filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':12},paint:{'text-color':'#fff'}});
  map.on('click','peak-clusters',async e=>{const f=e.features[0];try{const zoom=await map.getSource('peaks').getClusterExpansionZoom(f.properties.cluster_id);map.easeTo({center:f.geometry.coordinates,zoom});}catch(err){status('Cluster zoom unavailable: '+err.message);}});
- map.addLayer({id:'peak-fallback',type:'circle',source:'peaks',filter:['!', ['has','point_count']],paint:{'circle-radius':9,'circle-color':'#b96825','circle-stroke-color':'#fff','circle-stroke-width':2.5}});map.addLayer({id:'peak-dots',type:'symbol',source:'peaks',filter:['!', ['has','point_count']],layout:{'icon-image':'kw-mountain','icon-size':1.2,'icon-allow-overlap':true}});map.on('click','peak-fallback',e=>{openPanel('explorePanel');showProfile(e.features[0]);});map.on('click','peak-dots',e=>{const f=e.features[0];openPanel('explorePanel');showProfile(f);const div=document.createElement('div');div.textContent=name(f)+' — '+(f.properties.ele||'Elevation unknown')+' · OSM, unverified';new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(div).addTo(map);});map.addLayer({id:'peak-labels',type:'symbol',source:'peaks',filter:['!', ['has','point_count']],minzoom:7,layout:{'text-field':['get','name'],'text-size':14,'text-offset':[0,1.2],'text-anchor':'top'},paint:{'text-color':'#233d32','text-halo-color':'#fff','text-halo-width':1.5}});map.addSource('kw-track',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'kw-track-line',type:'line',source:'kw-track',paint:{'line-color':'#1479d2','line-width':4}});updateTrip(); if(!gpsAllowed())gpsStatus('GPS unavailable in this preview. A secure context and permission are required.');ready=true;try{addOutdoorDetails();applyActivity();}catch(e){console.warn('Outdoor detail layers unavailable',e);}fitMap();map.getSource('kw-track').setData(trackFeatures());updateTrip();for(const id of ['terrain','reset','relief'])by(id).disabled=false;render();status('Online vector map ready. Select 3D to enable elevation terrain.');map.once('idle',()=>{const visible=map.queryRenderedFeatures({layers:['peak-clusters','peak-fallback']}).length;status('Visible mountain markers/groups: '+visible+' · '+features.length+' catalogue records.');});}catch(e){ready=false;updateTrip();for(const id of ['terrain','reset','relief'])by(id).disabled=true;status('Map setup failed: '+e.message);by('status').closest('details').open=true;}});}else status('MapLibre library did not load. Use the original map.');}catch(e){status('Map initialization failed: '+e.message);}
+ map.addLayer({id:'peak-fallback',type:'circle',source:'peaks',filter:['!', ['has','point_count']],paint:{'circle-radius':10,'circle-color':'#b96825','circle-opacity':0,'circle-stroke-opacity':0}});map.addLayer({id:'peak-dots',type:'symbol',source:'peaks',filter:['!', ['has','point_count']],layout:{'icon-image':'kw-mountain','icon-size':1.2,'icon-allow-overlap':true}});map.on('click','peak-fallback',e=>{openPanel('explorePanel');showProfile(e.features[0]);});map.on('click','peak-dots',e=>{const f=e.features[0];openPanel('explorePanel');showProfile(f);const div=document.createElement('div');div.textContent=name(f)+' — '+(f.properties.ele||'Elevation unknown')+' · OSM, unverified';new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(div).addTo(map);});map.addLayer({id:'peak-labels',type:'symbol',source:'peaks',filter:['!', ['has','point_count']],minzoom:7,layout:{'text-field':['get','name'],'text-size':14,'text-offset':[0,1.2],'text-anchor':'top'},paint:{'text-color':'#233d32','text-halo-color':'#fff','text-halo-width':1.5}});map.addSource('kw-track',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'kw-track-line',type:'line',source:'kw-track',paint:{'line-color':'#1479d2','line-width':4}});updateTrip(); if(!gpsAllowed())gpsStatus('GPS unavailable in this preview. A secure context and permission are required.');ready=true;try{addOutdoorDetails();applyActivity();}catch(e){console.warn('Outdoor detail layers unavailable',e);}fitMap();map.getSource('kw-track').setData(trackFeatures());updateTrip();for(const id of ['terrain','reset','relief'])by(id).disabled=false;render();status('Online vector map ready. Select 3D to enable elevation terrain.');map.once('idle',()=>{const visible=map.queryRenderedFeatures({layers:['peak-clusters','peak-fallback']}).length;status('Visible mountain markers/groups: '+visible+' · '+features.length+' catalogue records.');});}catch(e){ready=false;updateTrip();for(const id of ['terrain','reset','relief'])by(id).disabled=true;status('Map setup failed: '+e.message);by('status').closest('details').open=true;}});}else status('MapLibre library did not load. Use the original map.');}catch(e){status('Map initialization failed: '+e.message);}
 setTimeout(()=>{if(!ready)status('3D map did not become ready. Check WebGL and network, or open the original map.');},20000);
 // Vector contours are generated from elevation tiles, never from enlarged map images.
 const contourLayers=['kw-contour-lines','kw-contour-labels'];

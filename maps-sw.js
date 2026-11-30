@@ -1,6 +1,6 @@
 'use strict';
 // Only the public map shell. Never intercept account, API or third-party traffic.
-const CACHE='kurdway-map-shell-v1';
+const CACHE='kurdway-map-shell-v2';
 const SHELL=['/maps','/maps.css','/maps.js','/maps-ui.js','/maps.webmanifest','/favicon.svg'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
@@ -14,7 +14,7 @@ self.addEventListener('fetch',event=>{
  const req=event.request,url=new URL(req.url);
  if(req.method!=='GET'||url.origin!==self.location.origin||url.search||!SHELL.includes(url.pathname))return;
  event.respondWith((async()=>{
- try{return await fetch(req,{credentials:'omit',redirect:'error'});}catch(error){
+ try{const response=await fetch(req,{credentials:'omit',redirect:'error'});if(response.ok)return response;throw Error('Shell unavailable');}catch(error){
  const hit=await caches.match(url.pathname,{cacheName:CACHE});
  return hit||Response.error();
  }

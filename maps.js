@@ -25,11 +25,12 @@ document.querySelectorAll('[data-activity]').forEach(b=>b.onclick=()=>{
  by('activityStatus').textContent=activityHelp[outdoorActivity];if(by('activityChoice'))by('activityChoice').value=outdoorActivity;
  applyActivity();openPanel(null);by('activityHint').textContent=activityHelp[outdoorActivity];
 });
-let selectedPlaceMarker=null;
+let selectedPlaceMarker=null, selectedDestination=null;
 function selectPlace(f,title){
  if(!ready||f.geometry?.type!=='Point')return;
  const c=f.geometry.coordinates;
  if(!Array.isArray(c)||c.length!==2||!c.every(Number.isFinite)||Math.abs(c[0])>180||Math.abs(c[1])>90)return;
+ selectedDestination=c.slice();
  if(selectedPlaceMarker)selectedPlaceMarker.remove();
  const badge=document.createElement('div');badge.className='selected-place-marker';badge.textContent='★ '+title;
  selectedPlaceMarker=new maplibregl.Marker({element:badge,anchor:'bottom'}).setLngLat(c).addTo(map);
@@ -61,6 +62,7 @@ renderMapFavorites();
 function addPlanAction(panel,f){
  if(f.geometry?.type!=='Point')return;
  const b=document.createElement('button');b.textContent='Add to trip plan';b.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:plan-place',{detail:f.geometry.coordinates.slice()}));panel.append(b);
+ const nav=document.createElement('button');nav.type='button';nav.textContent='Navigate to this place';nav.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:navigate-place',{detail:f.geometry.coordinates.slice()}));panel.append(nav);
 }
 function mountainPhoto(panel,p){
  const raw=String(p.wikimedia_commons||'');
@@ -183,7 +185,7 @@ function updateTrip(){
  by('gpsResume').disabled=gpsWatch!==null||tripStart===null||tripEnd!==null;
  by('gpsReturn').disabled=tripStart===null||tripEnd!==null||tripLeg==='returning';
  by('gpsStop').disabled=tripStart===null||tripEnd!==null;
- by('gpsStart').disabled=!gpsAllowed()||tripStart!==null;by('quickStart').textContent=tripStart===null?'▶ Start trip':tripEnd!==null?'Trip finished':gpsWatch!==null?(activeSince===null?'Waiting for GPS…':'● Recording'):'▶ Resume trip';
+ by('gpsStart').disabled=!gpsAllowed()||tripStart!==null;by('quickStart').textContent=tripStart===null?(selectedDestination?'▶ Plan route':'▶ Start recording'):tripEnd!==null?'Trip finished':gpsWatch!==null?(activeSince===null?'Waiting for GPS…':'● Recording'):'▶ Resume trip';
 }
 
 // Opt-in reload recovery in this browser tab; never sent to the server.
@@ -255,7 +257,7 @@ function exportGPS(){
  const t=tripClock();const data={type:'FeatureCollection',trip:{active_ms:Math.round(t.active),elapsed_ms:Math.round(t.total),paused_ms:Math.round(t.pause)},features:gpsPoints.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.longitude,p.latitude]},properties:{accuracy:p.accuracy,time:new Date(p.time).toISOString(),segment:p.segment,leg:p.leg}}))};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/geo+json'}));const a=document.createElement('a');a.href=url;a.download='kurdway-private-track.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-by('quickStart').onclick=()=>{openPanel('gpsPanel');if(!gpsAllowed()){gpsStatus('Location unavailable in this browser. Check Location Services and website permissions.');return;}if(tripStart===null)startGPS();else if(tripEnd!==null)gpsStatus('Trip finished. Export your track before clearing it to start a new trip.');else if(gpsWatch===null)resumeGPS();};by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
+by('quickStart').onclick=()=>{if(tripStart===null&&selectedDestination){window.dispatchEvent(new CustomEvent('kurdway:navigate-place',{detail:selectedDestination.slice()}));return;}openPanel('gpsPanel');if(!gpsAllowed()){gpsStatus('Location unavailable in this browser. Check Location Services and website permissions.');return;}if(tripStart===null)startGPS();else if(tripEnd!==null)gpsStatus('Trip finished. Export your track before clearing it to start a new trip.');else if(gpsWatch===null)resumeGPS();};by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
 window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)pauseGPS();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!==null)pauseGPS();});
 restoreRecovery();setInterval(updateTrip,1000);updateTrip();

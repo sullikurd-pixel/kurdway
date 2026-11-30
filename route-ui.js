@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const el=id=>document.getElementById(id);
-let points=[],route=null,markers=[],picking=false,request=null,revision=0;
+let points=[],route=null,markers=[],picking=false,request=null,revision=0,destination=null,originGeneration=0;
 const msg=s=>el('routeStatus').textContent=s;
 const empty=()=>({type:'FeatureCollection',features:[]});
 function draw(){
@@ -23,9 +23,11 @@ window.addEventListener('kurdway:plan-place',e=>{
  if(!Array.isArray(c)||c.length!==2||!c.every(Number.isFinite)||Math.abs(c[0])>180||Math.abs(c[1])>90)return;
  openPanel('planPanel');
  if(points.length>=12){msg('Maximum 12 waypoints');return;}
- invalidate();points.push({lon:c[0],lat:c[1]});refresh();msg(points.length===1?'Start added. Select your next waypoint.':'Waypoint added. Save or calculate the route.');
+ invalidate();destination=null;points.push({lon:c[0],lat:c[1]});refresh();msg(points.length===1?'Start added. Select your next waypoint.':'Waypoint added. Save or calculate the route.');
 });
 function refresh(){
+ el('followRoute').disabled=!route;
+ el('routeOriginGPS').hidden=el('routeOriginMap').hidden=!destination;
  el('waypoints').replaceChildren();
  points.forEach((p,i)=>{const li=document.createElement('li');li.textContent=(i===0?'Start':i===points.length-1?'Destination':'Via')+' · '+p.lat.toFixed(5)+', '+p.lon.toFixed(5);for(const [label,action,disabled] of [['↑',()=>{[points[i-1],points[i]]=[points[i],points[i-1]];},i===0],['↓',()=>{[points[i+1],points[i]]=[points[i],points[i+1]];},i===points.length-1],['Remove',()=>points.splice(i,1),false]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.setAttribute('aria-label',label+' waypoint '+(i+1));b.onclick=()=>{invalidate();action();refresh();msg('Plan edited. Save changes or recalculate.');};li.append(b);}el('waypoints').append(li);});
  el('calculateRoute').disabled=points.length<2||!!request;
@@ -34,8 +36,23 @@ function refresh(){
  draw();
 }
 function invalidate(){
+ originGeneration++;
  revision++;if(request)request.abort();request=null;route=null;el('routeInstructions').replaceChildren();el('routeElevation').replaceChildren();el('routeElevation').hidden=true;
 }
+window.addEventListener('kurdway:navigate-place',e=>{
+ const c=e.detail;
+ if(!Array.isArray(c)||c.length!==2||!c.every(Number.isFinite)||Math.abs(c[0])>180||Math.abs(c[1])>90||picking)return;
+ if(points.length&&!confirm('Replace the current unsaved route? Saved plans are preserved.'))return;
+ invalidate();destination={lon:c[0],lat:c[1]};points=[destination];selectedPlan=null;el('planName').value='';el('planDate').value='';openPanel('planPanel');refresh();msg('Destination selected. Choose your GPS or a start point on the map.');
+});
+function setOrigin(p){const target=destination;if(!target)return;invalidate();points=[p,target];destination=null;refresh();openPanel('planPanel');el('calculateRoute').click();}
+el('routeOriginGPS').onclick=()=>{
+ if(!destination||!gpsAllowed()){msg('GPS unavailable. Choose a start point on the map.');return;}
+ const gen=++originGeneration;msg('Waiting for current GPS position…');
+ navigator.geolocation.getCurrentPosition(pos=>{if(gen!==originGeneration)return;const p={lon:pos.coords.longitude,lat:pos.coords.latitude};if(!validPoint(p)||pos.coords.accuracy>100){msg('GPS accuracy insufficient. Choose start on map.');return;}setOrigin(p);},()=>{if(gen===originGeneration)msg('GPS unavailable. Choose start on map.');},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+};
+el('routeOriginMap').onclick=()=>{if(!destination||picking||!ready)return;originGeneration++;picking=true;openPanel(null);map.getCanvas().style.cursor='crosshair';const cancel=()=>{picking=false;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);};const key=e=>{if(e.key==='Escape'){cancel();openPanel('planPanel');}};const choose=e=>{cancel();setOrigin({lat:e.lngLat.lat,lon:e.lngLat.wrap().lng});};map.on('click',choose);document.addEventListener('keydown',key);};
+el('followRoute').onclick=()=>{if(!route)return;openPanel('gpsPanel');if(tripStart===null)startGPS();else if(tripEnd===null&&gpsWatch===null)resumeGPS();else if(tripEnd!==null)gpsStatus('Export and clear the finished recording before starting another.');};
 el('pickWaypoint').onclick=()=>{
  if(picking)return;
  if(!ready){msg('Map is not ready');return;}
@@ -46,10 +63,11 @@ el('pickWaypoint').onclick=()=>{
  const choose=e=>{if(!picking)return;cancel();invalidate();points.push({lat:e.lngLat.lat,lon:e.lngLat.wrap().lng});refresh();openPanel('planPanel');msg('Point added. Calculate or add another point.');};
  document.addEventListener('keydown',key);window.addEventListener('pagehide',cancel,{once:true});map.on('click',choose);
 };
-el('undoWaypoint').onclick=()=>{invalidate();points.pop();refresh();msg('Waypoint removed.');};
-el('clearRoute').onclick=()=>{invalidate();points=[];refresh();msg('Route cleared.');};
+el('undoWaypoint').onclick=()=>{invalidate();destination=null;points.pop();refresh();msg('Waypoint removed.');};
+el('clearRoute').onclick=()=>{invalidate();destination=null;points=[];refresh();msg('Route cleared.');};
 el('calculateRoute').onclick=async()=>{
  if(points.length<2||request)return;
+ destination=null;
  invalidate();const gen=revision;const ctrl=new AbortController();request=ctrl;refresh();msg('Calculating on local routing engine…');
  const timer=setTimeout(()=>ctrl.abort(),30000);
  try{
@@ -59,7 +77,7 @@ el('calculateRoute').onclick=async()=>{
  if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Route request failed');
  if(data.geometry?.type!=='MultiLineString'||!Array.isArray(data.geometry.coordinates)||!Number.isFinite(data.distance_m)||!Number.isFinite(data.duration_s))throw Error('Invalid route response');
  route=data;refresh();
- msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated · Unverified OSM route. Check access and hazards. Elevation profile unavailable.');
+ msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated'+(Number.isFinite(data.ascent_m)?' · ↑ '+data.ascent_m+' m':'')+' · '+data.source+' · Unverified route. Check access and hazards. Follow map only; no turn-by-turn guidance.');
  for(const step of data.instructions||[]){const li=document.createElement('li');li.textContent=step.instruction+' · '+step.distance_m+' m';el('routeInstructions').append(li);}
  const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});
  }catch(e){if(gen===revision)msg(e.name==='AbortError'?'Route calculation timed out.':e.message);}
@@ -93,9 +111,9 @@ el('savePlan').onclick=()=>{
  try{const plans=readPlans(),id=selectedPlan||crypto.randomUUID();const entry={id,name,date,points:points.map(p=>({lat:p.lat,lon:p.lon}))};const next=plans.filter(p=>p.id!==id);if(next.length>=50)throw Error('Maximum 50 saved plans');next.push(entry);localStorage.setItem(planKey,JSON.stringify(next));selectedPlan=id;listPlans();notice('Trip plan saved locally. Route calculation is not saved.');}catch(e){notice('Unable to save: '+e.message);}
 };
 el('loadPlan').onclick=()=>{
- try{const p=readPlans().find(p=>p.id===el('savedPlans').value);if(!p){notice('Choose a saved plan.');return;}invalidate();selectedPlan=p.id;points=p.points.map(x=>({lat:x.lat,lon:x.lon}));el('planName').value=p.name;el('planDate').value=p.date;refresh();if(ready){const bounds=new maplibregl.LngLatBounds();points.forEach(x=>bounds.extend([x.lon,x.lat]));map.fitBounds(bounds,{padding:70,maxZoom:15});}notice('Saved waypoints opened. Calculate route when routing is available.');}catch(e){notice('Unable to open saved plan.');}
+ try{const p=readPlans().find(p=>p.id===el('savedPlans').value);if(!p){notice('Choose a saved plan.');return;}invalidate();destination=null;selectedPlan=p.id;points=p.points.map(x=>({lat:x.lat,lon:x.lon}));el('planName').value=p.name;el('planDate').value=p.date;refresh();if(ready){const bounds=new maplibregl.LngLatBounds();points.forEach(x=>bounds.extend([x.lon,x.lat]));map.fitBounds(bounds,{padding:70,maxZoom:15});}notice('Saved waypoints opened. Calculate route when routing is available.');}catch(e){notice('Unable to open saved plan.');}
 };
-el('newPlan').onclick=()=>{if(points.length&&!confirm('Start a new plan? Unsaved edits will be discarded.'))return;invalidate();points=[];selectedPlan=null;el('planName').value='';el('planDate').value='';listPlans();refresh();notice('New trip plan.');};
+el('newPlan').onclick=()=>{if(points.length&&!confirm('Start a new plan? Unsaved edits will be discarded.'))return;invalidate();destination=null;points=[];selectedPlan=null;el('planName').value='';el('planDate').value='';listPlans();refresh();notice('New trip plan.');};
 el('deletePlan').onclick=()=>{const id=el('savedPlans').value;if(!id||!confirm('Delete this saved plan from this browser?'))return;try{localStorage.setItem(planKey,JSON.stringify(readPlans().filter(p=>p.id!==id)));if(selectedPlan===id)selectedPlan=null;listPlans();notice('Saved plan deleted.');}catch(e){notice('Unable to delete plan.');}};
 listPlans();
 

@@ -3,6 +3,7 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 from database import initialize
 from geography import router as geography_router, init_geography
+from weather import router as weather_router
 from admin import router as admin_router
 from account import router as account_router
 from customer import router as customer_router
@@ -24,6 +25,7 @@ app.include_router(admin_router)
 app.include_router(account_router)
 app.include_router(customer_router)
 app.include_router(geography_router)
+app.include_router(weather_router)
 
 @app.get("/api/health")
 def health():

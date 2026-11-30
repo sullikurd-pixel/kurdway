@@ -8,15 +8,23 @@ function draw(){
  if(!ready||!map)return;
  if(!map.getSource('kw-planned-route')){
   map.addSource('kw-planned-route',{type:'geojson',data:empty()});
+  map.addLayer({id:'kw-planned-route-outline',type:'line',source:'kw-planned-route',paint:{'line-color':'#fff','line-width':9}});
   map.addLayer({id:'kw-planned-route-line',type:'line',source:'kw-planned-route',paint:{'line-color':'#8627c9','line-width':5,'line-opacity':0.9}});
  }
  map.getSource('kw-planned-route').setData(route?{type:'Feature',properties:{},geometry:route.geometry}:empty());
  for(const marker of markers)marker.remove();markers=[];
  points.forEach((p,i)=>{
- const b=document.createElement('span');b.textContent=String(i+1);b.style.cssText='background:#fff;color:#183d2d;border:2px solid #183d2d;border-radius:50%;padding:5px;font-weight:bold';
+ const b=document.createElement('span');b.className='trip-waypoint '+(i===0?'trip-start':i===points.length-1?'trip-finish':'trip-via');b.textContent=i===0?'Start':i===points.length-1?'Finish':String(i+1);
  const marker=new maplibregl.Marker({element:b,draggable:true}).setLngLat([p.lon,p.lat]).addTo(map);marker.on('dragend',()=>{const q=marker.getLngLat().wrap();invalidate();points[i]={lat:q.lat,lon:q.lng};refresh();msg('Waypoint moved. Save changes or recalculate.');});markers.push(marker);
  });
 }
+window.addEventListener('kurdway:plan-place',e=>{
+ const c=e.detail;
+ if(!Array.isArray(c)||c.length!==2||!c.every(Number.isFinite)||Math.abs(c[0])>180||Math.abs(c[1])>90)return;
+ openPanel('planPanel');
+ if(points.length>=12){msg('Maximum 12 waypoints');return;}
+ invalidate();points.push({lon:c[0],lat:c[1]});refresh();msg(points.length===1?'Start added. Select your next waypoint.':'Waypoint added. Save or calculate the route.');
+});
 function refresh(){
  el('waypoints').replaceChildren();
  points.forEach((p,i)=>{const li=document.createElement('li');li.textContent=(i===0?'Start':i===points.length-1?'Destination':'Via')+' · '+p.lat.toFixed(5)+', '+p.lon.toFixed(5);for(const [label,action,disabled] of [['↑',()=>{[points[i-1],points[i]]=[points[i],points[i-1]];},i===0],['↓',()=>{[points[i+1],points[i]]=[points[i],points[i+1]];},i===points.length-1],['Remove',()=>points.splice(i,1),false]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.setAttribute('aria-label',label+' waypoint '+(i+1));b.onclick=()=>{invalidate();action();refresh();msg('Plan edited. Save changes or recalculate.');};li.append(b);}el('waypoints').append(li);});

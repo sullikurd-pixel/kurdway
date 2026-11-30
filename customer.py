@@ -51,6 +51,7 @@ def dashboard(request: Request):
 def profile(body: Profile,request: Request):
     with authorized(request) as (conn,uid):
         conn.execute("INSERT INTO customer_profiles VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,language=excluded.language",(uid,body.display_name.strip(),body.language))
+        conn.execute("INSERT INTO audit(action,user_id) VALUES('customer_profile_updated',?)",(uid,))
     return response({"ok":True})
 
 @router.post("/favorite")

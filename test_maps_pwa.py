@@ -7,7 +7,8 @@ from mobile_preview import create_app
 ROOT = Path(__file__).resolve().parent
 
 def test_manifest_and_shell_assets():
-    with TestClient(app, base_url="http://localhost") as c:
+    c = TestClient(app, base_url="http://localhost")
+    try:
         response = c.get("/maps.webmanifest")
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("application/manifest+json")
@@ -16,6 +17,8 @@ def test_manifest_and_shell_assets():
         for path in ("/maps", "/maps.js", "/maps.css", "/maps-ui.js", "/maps-sw.js", "/favicon.svg"):
             assert c.get(path).status_code == 200
         assert 'href="/maps.webmanifest"' in c.get("/maps").text
+    finally:
+        c.close()
 
 def test_public_shell_scope_and_private_exclusions():
     worker = (ROOT / "maps-sw.js").read_text()

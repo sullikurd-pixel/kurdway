@@ -22,11 +22,24 @@ Scheduled data ingestion with rate limits, backoff, timeouts, validation, proven
 ## Privacy and safety
 HTTPS, least privilege, separate admin surface, session security, consent, data minimization, deletion/export, encrypted transport and protected storage. Live GPS opt-in, expiring revocable private links, stale/offline indicators and no implied rescue service. Native watch companion and HealthKit optional. Public sharing never exposes private tracks by default.
 
-## Delivery gates
-1. Verify current map rendering, mobile layout, multilingual navigation and GPS controls; browser regression tests.
-2. Weather provider evaluation and adapter, timestamped forecasts and failure states.
-3. Verified route model, elevation profile, duration ranges and route challenge/benefit panel; validated reference fixtures.
-4. Routing/navigation, offline packages and PWA HTTPS deployment with safety/accessibility QA.
-5. Accounts/sync, community moderation, live GPS and native apps/watch.
-6. Operational ingestion scheduler, observability, release pipeline, rollback drills and continuous security reviews.
-Stages can overlap through stable API contracts; no feature claimed complete until implemented and tested. Public launch requires safety, privacy, licensing and end-to-end acceptance review.
+## Safety-first priorities and regional adapters
+P0 (required before public hiking/navigation release): downloadable high-detail offline maps, offline route geometry and GPS coordinates, weather and authoritative hazard warnings where available, emergency position card, GPX import/export, elevation profile and route progress. Prioritize reliability over community features.
+- Offline packages: selectable area, size estimate, licensing/attribution, download progress, integrity check, update/delete, storage quota and expiry handling. Test in airplane mode on real phones. Never bulk download public tile services without permission.
+- Emergency position card: latitude/longitude WGS84, fix timestamp, horizontal accuracy, altitude and vertical accuracy when available; clearly distinguish last known from current position. Copy/read aloud offline; share via system share or SMS only if supported and service is available. No claim of emergency-service dispatch or Hjelp 113 integration without verified authorization and working interface. Country-specific emergency guidance must be verified.
+- Hazard overlays: terrain slope in degrees from documented DEM resolution, highlight >=30 degrees as a screening layer, not a safe/unsafe classification. Include runout/connected terrain limitations. Snow avalanche, landslide, flood and other regional official warning feeds where available; show coverage, issue/valid times, freshness and missing coverage explicitly. No warning does not mean no danger.
+- Route assets: marked seasonal trails, huts/shelters, bridges, crossings, water points; source and verification date, access and opening conditions if known.
+- Trip plan sharing: opt-in private expiring link with planned route and estimated return, revocation and explicit notification limitations; no automatic rescue promise.
+- Duration: Naismith-style baseline adjusted for user pace, terrain, descent and breaks; validate against documented routes; show ranges and remaining time/ascent.
+- Battery mode: configurable sampling and screen behavior where OS permits; test accuracy vs battery impact. Web app cannot guarantee continuous background tracking or screen control; native support later.
+- Personal trip log: distance, speed, ascent, timestamps, route and optional photos; local-first privacy, export/delete, consented sync.
+- P2: AR peak identification (camera/heading permissions, calibration and uncertainty), packing checklist adjusted for season, forecast, route difficulty and overnight plans; no guarantee of completeness.
+- Regional adapters: Kurdistan first. Norway optional reference/expansion: evaluate Kartverket, DNT route/hut sources, MET Norway/Yr and NVE Varsom APIs and terms; verify Hjelp 113 interoperability separately. Do not assume Norwegian hazard feeds, trail data or emergency services cover Kurdish regions. Each country gets explicit provider coverage and capability flags. Missing reliable sources remain visibly unavailable rather than invented.
+
+## Delivery gates (revised safety-first order)
+1. Verify map rendering, mobile layout, multilingual navigation, browser GPS and regression tests.
+2. Secure HTTPS PWA foundation, licensed offline map/route packages and emergency position card; real-device offline acceptance tests.
+3. Weather and hazard provider evaluation, adapters, route forecasts, warning freshness and slope overlay; validate missing-data behavior.
+4. Verified route model, GPX, duration ranges, elevation profiles, trail infrastructure, route challenge/benefit panel, navigation and off-route alerts.
+5. Battery modes, activity logs, trip-plan sharing, account sync, opt-in live GPS and native mobile/watch clients.
+6. Community moderation, AR and packing lists after core safety gates.
+Operational ingestion, observability, backup/restore, security scanning and controlled release gates run throughout. Stages can overlap via stable API contracts. No feature claimed complete until implemented and tested. Public launch requires safety, privacy, licensing and end-to-end acceptance review.

@@ -92,17 +92,41 @@ function updateTrip(){
  by('gpsStop').disabled=tripStart===null||tripEnd!==null;
  by('gpsStart').disabled=!gpsAllowed()||tripStart!==null;
 }
+
+// Opt-in reload recovery in this browser tab; never sent to the server.
+const recoveryKey='kurdway-trip-recovery-v1';
+const recoveryMaxAge=24*60*60*1000;
+function recoveryStatus(message){const el=by('gpsRecoveryStatus');if(el)el.textContent=message;}
+function saveRecovery(){
+ if(!by('gpsRecovery')?.checked||tripStart===null||!gpsPoints.length)return;
+ try{const t=tripClock();sessionStorage.setItem(recoveryKey,JSON.stringify({version:1,saved:Date.now(),points:gpsPoints,total:t.total,active:t.active,finished:tripEnd!==null,leg:tripLeg,segment}));recoveryStatus('Recovery copy saved in this tab. Export for permanent storage.');}
+ catch(e){recoveryStatus('Recovery storage unavailable. Export your track before leaving.');}
+}
+function removeRecovery(){try{sessionStorage.removeItem(recoveryKey);recoveryStatus('Recovery copy removed.');}catch(e){recoveryStatus('Could not remove recovery copy. Clear browser site data.');}}
+function restoreRecovery(){
+ try{
+ const raw=sessionStorage.getItem(recoveryKey);if(!raw)return;
+ if(raw.length>2500000)throw Error('size');
+ const d=JSON.parse(raw);
+ if(d.version!==1||!Number.isFinite(d.saved)||d.saved>Date.now()||Date.now()-d.saved>recoveryMaxAge||!Array.isArray(d.points)||!d.points.length||d.points.length>GPS_LIMIT||!Number.isFinite(d.total)||d.total<0||d.total>recoveryMaxAge||!Number.isFinite(d.active)||d.active<0||d.active>d.total||!Number.isInteger(d.segment)||d.segment<0||d.segment>100000||!['outbound','returning'].includes(d.leg)||typeof d.finished!=='boolean'||!d.points.every(p=>p&&Number.isFinite(p.latitude)&&Math.abs(p.latitude)<=90&&Number.isFinite(p.longitude)&&Math.abs(p.longitude)<=180&&Number.isFinite(p.accuracy)&&p.accuracy>=0&&Number.isFinite(p.time)&&p.time>=0&&p.time<=d.saved&&Number.isInteger(p.segment)&&p.segment>=0&&p.segment<=d.segment&&['outbound','returning'].includes(p.leg)))throw Error('invalid');
+ gpsPoints=d.points;tripStart=performance.now()-d.total;activeMs=d.active;activeSince=null;tripEnd=d.finished?performance.now():null;tripLeg=d.leg;segment=d.segment;by('gpsRecovery').checked=true;by('gpsExport').disabled=false;
+ gpsStatus(d.finished?'Saved finished trip restored.':'Saved trip restored paused. Tap Resume to continue.');
+ recoveryStatus('Recovery copy restored. GPS recording is not automatically restarted.');updateTrip();
+ }catch(e){removeRecovery();recoveryStatus('No valid recovery copy available.');}
+}
+if(by('gpsRecovery'))by('gpsRecovery').onchange=()=>{if(by('gpsRecovery').checked)saveRecovery();else removeRecovery();};
+
 function freezeClock(){if(activeSince!==null){activeMs+=Math.max(0,performance.now()-activeSince);activeSince=null;}}
 function releaseWatch(){gpsGeneration++;if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;}}
-function pauseGPS(){releaseWatch();freezeClock();updateTrip();gpsStatus('Paused. No track points recorded during pause.');}
-function stopGPS(){releaseWatch();freezeClock();if(tripStart!==null&&tripEnd===null)tripEnd=performance.now();updateTrip();gpsStatus('Finished. Track remains in this tab only. Export or clear to start another hike.');}
+function pauseGPS(){releaseWatch();freezeClock();updateTrip();saveRecovery();gpsStatus('Paused. No track points recorded during pause.');}
+function stopGPS(){releaseWatch();freezeClock();if(tripStart!==null&&tripEnd===null)tripEnd=performance.now();updateTrip();saveRecovery();gpsStatus('Finished. Export or clear to start another hike.');}
 function trackFeatures(){
  const groups=new Map();
  for(const p of gpsPoints){if(!groups.has(p.segment))groups.set(p.segment,[]);groups.get(p.segment).push([p.longitude,p.latitude]);}
  return {type:'FeatureCollection',features:[...groups.values()].filter(x=>x.length>1).map(coordinates=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates}}))};
 }
 function clearGPS(){
- stopGPS();gpsPoints=[];tripStart=null;tripEnd=null;activeSince=null;activeMs=0;tripLeg='outbound';segment=0;
+ stopGPS();removeRecovery();gpsPoints=[];tripStart=null;tripEnd=null;activeSince=null;activeMs=0;tripLeg='outbound';segment=0;
  if(gpsMarker){gpsMarker.remove();gpsMarker=null;}
  if(ready)map.getSource('kw-track').setData(trackFeatures());
  by('gpsExport').disabled=true;updateTrip();gpsStatus('Local track deleted.');
@@ -118,7 +142,7 @@ function beginWatch(){
  if(gpsPoints.length>=GPS_LIMIT){stopGPS();gpsStatus('Track limit reached. Export and clear.');return;}
  if(activeSince===null)activeSince=performance.now();updateTrip();
  const first=gpsPoints.length===0;
- gpsPoints.push({longitude,latitude,accuracy,time:pos.timestamp,segment,leg:tripLeg});
+ gpsPoints.push({longitude,latitude,accuracy,time:pos.timestamp,segment,leg:tripLeg});saveRecovery();
  by('gpsExport').disabled=false;
  if(ready){try{
  if(!gpsMarker)gpsMarker=new maplibregl.Marker({color:'#1479d2'}).setLngLat([longitude,latitude]).addTo(map);else gpsMarker.setLngLat([longitude,latitude]);
@@ -139,9 +163,9 @@ function exportGPS(){
  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/geo+json'}));const a=document.createElement('a');a.href=url;a.download='kurdway-private-track.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
-window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)stopGPS();});
+window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)pauseGPS();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!==null)pauseGPS();});
-setInterval(updateTrip,1000);updateTrip();
+restoreRecovery();setInterval(updateTrip,1000);updateTrip();
 const status=t=>by('status').textContent=t;
 function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||p['name:ckb']||p['name:ku']||'Unnamed peak';}
 function showProfile(f){

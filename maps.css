@@ -83,3 +83,6 @@ html[data-theme=dark] .activity-bar{background:#172a21}
 
 /* Compact bottom map options; leave the central map unobstructed. */
 #layerPanel{bottom:96px;width:min(340px,calc(100% - 24px));padding:10px;gap:5px;max-height:45%;overflow:auto}#layerPanel button{min-height:44px;font-size:13px;padding:7px}#layerPanel small{font-size:11px}#layerPanel select{min-height:40px}#planPanel input:not([type=file]),#planPanel select{width:100%;margin:4px 0 8px}#planPanel h2{margin-top:0}#planNotice{font-size:12px}html[data-theme=dark] .maplibregl-ctrl-group button{background:#fff}
+
+/* Compact map settings, never cover the central map on desktop. */
+#layerPanel{left:auto;right:60px;transform:none;width:min(290px,calc(100% - 24px));padding:10px;gap:6px}#layerPanel button{font-size:13px;min-height:44px;padding:6px}#layerPanel .layer-close{flex:0 0 44px;margin-inline-start:auto}#layerPanel small{font-size:11px}#waypoints li{margin:8px 0;overflow-wrap:anywhere}#waypoints button{margin:4px 3px 0 0;padding:5px 9px;min-height:44px;font-size:13px}html[data-theme=dark] .maplibregl-ctrl-group button{background:#fff;color:#183d2d}@media(max-width:700px){#layerPanel{right:12px;bottom:110px;max-height:45%}}

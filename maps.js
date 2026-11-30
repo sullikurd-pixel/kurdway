@@ -1,6 +1,6 @@
 'use strict';
 const by=id=>document.getElementById(id);
-const panels=[['openExplore','explorePanel'],['openLayers','layerPanel'],['openGPS','gpsPanel'],['openEmergency','emergencyPanel']];
+const panels=[['openExplore','explorePanel'],['openLayers','layerPanel'],['openGPS','gpsPanel'],['openPlan','planPanel'],['openEmergency','emergencyPanel']];
 function openPanel(id){
  if(id!=='emergencyPanel')clearEmergency();
  for(const [button,panel] of panels){const show=panel===id;by(panel).hidden=!show;by(button).setAttribute('aria-expanded',String(show));}

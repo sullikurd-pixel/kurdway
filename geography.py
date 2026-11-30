@@ -46,7 +46,7 @@ def normalize(data, region):
         if not isinstance(tags, dict) or tags.get("natural") != "peak":
             continue
         clean = {k: tags[k].strip()[:300] for k in
-                 ("name","name:en","name:ckb","name:ku","alt_name","ele")
+                 ("name","name:en","name:ckb","name:ku","alt_name","ele","wikimedia_commons","description")
                  if isinstance(tags.get(k),str) and tags[k].strip()}
         if not any(clean.get(k) for k in ("name","name:en","name:ckb","name:ku")):
             continue

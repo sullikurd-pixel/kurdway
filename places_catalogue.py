@@ -3,7 +3,8 @@ import json
 import math
 import unicodedata
 from contextlib import closing
-from database import connect
+from database import connect, initialize
+from geography import BOXES
 from fastapi import APIRouter, Request, HTTPException, Query
 
 router = APIRouter()
@@ -27,7 +28,8 @@ def normalize(data, region):
             continue
         if not all(type(x) in (float,int) and math.isfinite(x) for x in (lat,lon)):
             continue
-        if not -90 <= lat <= 90 or not -180 <= lon <= 180:
+        south, west, north, east = BOXES[region]
+        if not south <= lat <= north or not west <= lon <= east:
             continue
         if not isinstance(tags,dict) or not isinstance(tags.get("place"),str) or tags["place"] not in KINDS:
             continue
@@ -75,3 +77,27 @@ def places(request:Request, region:str, limit:int=Query(500,ge=1,le=1000), after
     return {"type":"FeatureCollection","features":features,"next_after":rows[limit-1][0] if more else None,
             "attribution":"© OpenStreetMap contributors (ODbL)",
             "coverage":"Incomplete source observations; regional labels require geographic review."}
+
+
+def import_file(path, region):
+    """Import an explicitly supplied OSM Overpass JSON extract; no network or private data."""
+    with open(path, "rb") as source:
+        raw = source.read(16 * 1024 * 1024 + 1)
+    if len(raw) > 16 * 1024 * 1024:
+        raise ValueError("Extract exceeds 16 MiB; split it into smaller areas")
+    data = json.loads(raw)
+    if not normalize(data, region):
+        raise ValueError("No valid places in approximate region; existing data preserved")
+    initialize()
+    return store(data, region)
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="Import named OSM settlements from a local Overpass JSON extract")
+    parser.add_argument("region", choices=sorted(REGIONS))
+    parser.add_argument("file")
+    args = parser.parse_args()
+    try:
+        print(f"{import_file(args.file, args.region)} settlement observations saved (unverified)")
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f"Import failed: {exc}\n")

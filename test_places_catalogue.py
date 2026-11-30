@@ -21,3 +21,15 @@ def test_incomplete(payload):
 def test_invalid_region():
     with pytest.raises(ValueError):
         normalize({"elements":[node()]},"invalid")
+
+
+def test_outside_region_rejected():
+    assert normalize({"elements":[node(lat=0,lon=0)]},"iq")==[]
+
+def test_file_import_rejects_empty_before_writing(tmp_path, monkeypatch):
+    import places_catalogue as places
+    source=tmp_path/"empty.json"
+    source.write_text('{"elements":[]}')
+    monkeypatch.setattr(places,"initialize",lambda: pytest.fail("must not write invalid import"))
+    with pytest.raises(ValueError):
+        places.import_file(source,"iq")

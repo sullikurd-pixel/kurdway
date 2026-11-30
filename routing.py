@@ -76,7 +76,60 @@ def normalize_route(data):
         "instructions":instructions,"source":"Local Valhalla / OpenStreetMap",
         "verification":"unverified","elevation_profile":None}
 
+def normalize_brouter(data, plan):
+    if data["type"] != "FeatureCollection":
+        raise ValueError("Invalid collection")
+    features = [f for f in data["features"] if f.get("geometry", {}).get("type") == "LineString"]
+    if len(features) != 1:
+        raise ValueError("Expected one route")
+    f = features[0]
+    coords = f["geometry"]["coordinates"]
+    if not 2 <= len(coords) <= 100000:
+        raise ValueError("Invalid route size")
+    line = []
+    heights = []
+    for p in coords:
+        if len(p) not in (2, 3) or any(type(v) not in (int, float) or not math.isfinite(v) for v in p):
+            raise ValueError("Invalid coordinate")
+        if abs(p[0]) > 180 or abs(p[1]) > 90:
+            raise ValueError("Invalid coordinate")
+        line.append(p[:2])
+        heights.append(p[2] if len(p) == 3 and -12000 <= p[2] <= 10000 else None)
+    # Reject large endpoint snapping; do not imply that an unmapped summit is reached.
+    def gap(a, b):
+        lat1, lat2 = math.radians(a[1]), math.radians(b[1])
+        dlat = lat2-lat1
+        dlon = math.radians(b[0]-a[0])
+        h = math.sin(dlat/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin(dlon/2)**2
+        return 12742000*math.asin(math.sqrt(min(1,max(0,h))))
+    if gap(line[0], [plan.points[0].lon, plan.points[0].lat]) > 100 or gap(line[-1], [plan.points[-1].lon, plan.points[-1].lat]) > 100:
+        raise ValueError("Mapped route does not reach requested endpoints")
+    props = f["properties"]
+    return {"geometry":{"type":"MultiLineString","coordinates":[line]},
+            "distance_m":round(metric(float(props["track-length"]))),
+            "duration_s":round(metric(float(props["total-time"]))),
+            "ascent_m":round(metric(float(props["filtered ascend"]))),
+            "heights":[heights], "instructions":[],
+            "source":"Local BRouter / OpenStreetMap",
+            "verification":"unverified", "elevation_profile":None}
+
+def calculate_brouter(plan):
+    from urllib.parse import urlencode
+    params = urlencode({"lonlats":"|".join(f"{p.lon},{p.lat}" for p in plan.points),
+                        "profile":"hiking-mountain","alternativeidx":"0","format":"geojson"})
+    req = Request("http://127.0.0.1:17777/brouter?" + params)
+    try:
+        with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=25) as response:
+            raw = response.read(MAX_RESPONSE+1)
+        if len(raw)>MAX_RESPONSE:
+            raise ValueError("Response too large")
+        return normalize_brouter(json.loads(raw), plan)
+    except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        raise HTTPException(503,"No usable local BRouter route. Check coverage, mapped trail and service.") from None
+
 def calculate(plan):
+    if os.environ.get("KURDWAY_BROUTER_ENABLED")=="1":
+        return calculate_brouter(plan)
     # Fixed loopback endpoint: no arbitrary URL, redirects or proxy.
     if os.environ.get("KURDWAY_VALHALLA_ENABLED")!="1":
         raise HTTPException(503,"Local Valhalla is not configured")

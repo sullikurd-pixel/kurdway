@@ -446,3 +446,18 @@ loadCatalogue(false);
 
 // V54.3 Destination handoff: mapped point only, not an established trailhead.
 (()=>{const p=new URLSearchParams(location.search);if(!p.has('lat')||!p.has('lon'))return;const lat=Number(p.get('lat')),lon=Number(p.get('lon'));if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;const label=(p.get('q')||'Selected destination').slice(0,100);let attempts=0;const timer=setInterval(()=>{if(++attempts>120){clearInterval(timer);return}if(!ready)return;clearInterval(timer);const f=features.find(f=>Math.abs(f.geometry.coordinates[0]-lon)<0.00001&&Math.abs(f.geometry.coordinates[1]-lat)<0.00001);if(f){openPanel('explorePanel');showProfile(f)}const msg=document.createElement('div');msg.textContent=label+' · mapped destination, not a verified trailhead';new maplibregl.Marker({color:'#202e5c'}).setLngLat([lon,lat]).setPopup(new maplibregl.Popup().setDOMContent(msg)).addTo(map);map.flyTo({center:[lon,lat],zoom:12});},250)})();
+
+// KURDWAY DESIGN BUILD 1
+(()=>{
+ const box=by('simpleDirections'),toggle=document.createElement('button');
+ toggle.type='button';toggle.className='kw-directions-toggle';
+ function collapse(value){box.dataset.collapsed=String(value);toggle.textContent=value?'Plan route · Show controls':'Plan route · Hide controls';toggle.setAttribute('aria-expanded',String(!value))}
+ toggle.onclick=()=>collapse(box.dataset.collapsed!=='true');box.prepend(toggle);collapse(false);
+ const p=new URLSearchParams(location.search),region=p.get('region'),activity=p.get('activity');
+ if(['iq','ir','tr','sy'].includes(region)){by('region').value=region;by('region').dispatchEvent(new Event('change'))}
+ if(['walking','hiking','cycling','mtb','running'].includes(activity))by('routeActivity').value=activity;
+ if(p.get('intent')!=='plan'||!p.has('lat')||!p.has('lon'))return;
+ const lat=Number(p.get('lat')),lon=Number(p.get('lon'));
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
+ window.addEventListener('DOMContentLoaded',()=>window.dispatchEvent(new CustomEvent('kurdway:destination-from-explore',{detail:{lat,lon,title:(p.get('q')||'Destination').slice(0,100),activity}})),{once:true});
+})();

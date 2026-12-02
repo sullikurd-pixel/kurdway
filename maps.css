@@ -115,3 +115,15 @@ html[data-theme=dark] .primary-action{background:#326e4e;color:#fff}
 @media(max-width:700px){#simpleDirections{top:calc(max(12px,env(safe-area-inset-top)) + 54px);max-height:45dvh}#planPanel{right:12px;max-height:38dvh}#explorePanel,#explorePanel:has(#profile:not([hidden])){max-height:34dvh} .maplibregl-ctrl-top-right{top:auto;bottom:160px}.app-nav{gap:1px}.app-nav button,.app-nav a{min-width:0;font-size:11px}}
 
 #voiceSettings{margin-top:7px;border-top:1px solid #879e902f;padding-top:7px;font-size:13px}#voiceSettings summary{cursor:pointer;min-height:32px}#voiceSettings select{width:100%;margin:4px 0}#voiceSettings input[type=checkbox]{min-height:0;width:18px;height:18px;vertical-align:middle}#voiceSettings button{min-height:44px;width:100%;margin-top:5px}
+
+/* KURDWAY DESIGN BUILD 1 */
+:root{--kw-navy:#202e5c;--kw-yellow:#ffdb65}
+html:not([data-theme=dark]) body{font-family:Poppins,system-ui,sans-serif;color:var(--kw-navy);background:#fff}
+html:not([data-theme=dark]) :is(#simpleDirections,#explorePanel,#planPanel,#gpsPanel,#layerPanel,.app-nav){background:#fff;color:var(--kw-navy);border-color:#dbe0ed;border-radius:18px}
+html:not([data-theme=dark]) :is(.primary-action,#followRoute){background:var(--kw-navy);color:white}
+html:not([data-theme=dark]) #quickPlan{background:var(--kw-yellow);color:var(--kw-navy)}
+html:not([data-theme=dark]) :is(.app-nav button[aria-expanded=true],#routeActivity){background:#e9edf6;color:var(--kw-navy)}
+.kw-directions-toggle{display:block;width:100%;font-weight:700;text-align:start;min-height:44px;margin-bottom:6px}
+#simpleDirections[data-collapsed=true]>*:not(.kw-directions-toggle){display:none!important}
+#simpleDirections[data-collapsed=true]{padding:5px 10px}
+@media(max-width:700px){#simpleDirections{max-height:38dvh;width:calc(100% - 24px)}.app-nav button,.app-nav a{min-height:48px}.direction-row input{font-size:16px}}

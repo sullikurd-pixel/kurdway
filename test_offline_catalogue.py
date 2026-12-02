@@ -23,7 +23,7 @@ def test_catalogue_separate_from_shell():
     script = (ROOT / "maps.js").read_text()
     worker = (ROOT / "maps-sw.js").read_text()
     assert "kurdway-public-catalogue-v1" in script
-    assert "kurdway-map-shell-v18" in worker
+    assert "kurdway-map-shell-v19" in worker
     assert "/api/geography/peaks" not in worker
     assert "startsWith('kurdway-map-shell-')" in worker
 

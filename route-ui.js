@@ -40,6 +40,18 @@ function invalidate(){
  originGeneration++;
  revision++;if(request)request.abort();request=null;route=null;el('routeInstructions').replaceChildren();el('routeElevation').replaceChildren();el('routeElevation').hidden=true;
 }
+
+// KURDWAY DESIGN BUILD 1: no automatic GPS permission request.
+window.addEventListener('kurdway:destination-from-explore',e=>{
+ const p=e.detail;
+ if(!p||!validPoint(p)||picking||!startEndpointMode())return;
+ endpointGeneration++;invalidate();destination=null;selectedPlan=null;
+ endpointDraft.From=null;el('routeFrom').value='';
+ if(['walking','hiking','cycling','mtb','running'].includes(p.activity))el('routeActivity').value=p.activity;
+ endpointSet('To',{lat:p.lat,lon:p.lon},p.title);
+ endpointMsg('Destination selected. Choose a start location or pick it on the map. Route not yet calculated.');
+});
+
 window.addEventListener('kurdway:navigate-place',e=>{
  const c=Array.isArray(e.detail)?e.detail:e.detail?.coordinates;
  if(!Array.isArray(c)||c.length!==2||!validPoint({lon:c[0],lat:c[1]})||picking)return;

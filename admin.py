@@ -19,6 +19,9 @@ attempts = []
 lock = threading.Lock()
 
 def local(request):
+    # KURDWAY PLATFORM BUILD 1: never trust loopback alone behind a proxy.
+    if request.url.hostname not in ('localhost','127.0.0.1','::1'):
+        raise HTTPException(403)
     if not request.client or request.client.host not in ("127.0.0.1", "::1"):
         raise HTTPException(403)
     if request.method != "GET" and request.headers.get("origin") != str(request.base_url).rstrip("/"):
@@ -135,3 +138,16 @@ def setup():
 
 if __name__ == "__main__":
     setup()
+
+# KURDWAY PLATFORM BUILD 1
+@router.get("/api/admin/diagnostics")
+def diagnostics(request: Request):
+    require_admin(request)
+    with closing(connect()) as conn:
+        check=conn.execute("PRAGMA quick_check").fetchall()
+        violations=conn.execute("PRAGMA foreign_key_check").fetchmany(10)
+        tables={r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        expected={"users","audit","customer_sessions","customer_profiles","customer_favorites","customer_activities"}
+    return JSONResponse({"database_integrity":check==[("ok",)],"foreign_keys_ok":not violations,
+                         "required_tables_present":expected.issubset(tables),"mode":"local-development",
+                         "billing_connected":False,"production_ready":False},headers={"Cache-Control":"no-store"})

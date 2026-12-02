@@ -81,3 +81,19 @@ def delete_activity(activity_id: int,request: Request):
         if conn.execute("DELETE FROM customer_activities WHERE id=? AND user_id=?",(activity_id,uid)).rowcount!=1:
             raise HTTPException(404)
     return response({"ok":True})
+
+# KURDWAY PLATFORM BUILD 1
+@router.get("/export")
+def export_account(request: Request):
+    with authorized(request) as (conn,uid):
+        user=dict(conn.execute("SELECT email,plan,role,created_at,email_verified_at FROM users WHERE id=?",(uid,)).fetchone())
+        profile=conn.execute("SELECT display_name,language FROM customer_profiles WHERE user_id=?",(uid,)).fetchone()
+        payload={"format":"KURDWAY private account export v1","account":user,
+                 "profile":dict(profile) if profile else {},
+                 "favorites":[r[0] for r in conn.execute("SELECT place FROM customer_favorites WHERE user_id=? ORDER BY place",(uid,))],
+                 "activities":[dict(r) for r in conn.execute("SELECT title,activity_date,distance_km,elevation_m FROM customer_activities WHERE user_id=? ORDER BY id",(uid,))],
+                 "account_events":[dict(r) for r in conn.execute("SELECT action,created_at FROM audit WHERE user_id=? ORDER BY id",(uid,))]}
+        result=response(payload)
+        result.headers["Content-Disposition"]='attachment; filename="kurdway-account.json"'
+        result.headers["X-Content-Type-Options"]="nosniff"
+        return result

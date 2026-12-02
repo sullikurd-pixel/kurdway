@@ -74,6 +74,16 @@ def outdoor_photo(region: str):
         raise HTTPException(status_code=404)
     return FileResponse(path, media_type="image/jpeg", headers={"X-Content-Type-Options":"nosniff","Cache-Control":"no-cache"})
 
+@app.get("/member-center")
+def member_center():
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/account",status_code=307)
+
+@app.get("/backstage-center")
+def backstage_center():
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/admin",status_code=307)
+
 @app.get("/{name}")
 def asset(name: str):
     if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js", "maps.html", "maps.css", "maps.js", "maps-ui.js", "maps.webmanifest", "maps-sw.js", "places-ui.js", "route-ui.js"}:

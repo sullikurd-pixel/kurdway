@@ -55,6 +55,25 @@ def brand_logo():
 def favicon():
     return asset("favicon.svg")
 
+# V50 Outdoor UI — fixed routes, no arbitrary file access.
+@app.get("/outdoor.html")
+def outdoor_home():
+    path = ROOT / "outdoor.html"
+    if not path.is_file() or path.is_symlink():
+        raise HTTPException(status_code=404)
+    return FileResponse(path, media_type="text/html", headers={"Cache-Control":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"})
+
+@app.get("/outdoor-photo/{region}")
+def outdoor_photo(region: str):
+    names = {"iq": "basur.jpg", "ir": "rojhilat.jpg", "sy": "rojava.jpg"}
+    name = names.get(region)
+    if not name:
+        raise HTTPException(status_code=404)
+    path = ROOT / "design-assets" / "kurdistan-photos" / name
+    if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(ROOT):
+        raise HTTPException(status_code=404)
+    return FileResponse(path, media_type="image/jpeg", headers={"X-Content-Type-Options":"nosniff","Cache-Control":"no-cache"})
+
 @app.get("/{name}")
 def asset(name: str):
     if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js", "maps.html", "maps.css", "maps.js", "maps-ui.js", "maps.webmanifest", "maps-sw.js", "places-ui.js", "route-ui.js"}:

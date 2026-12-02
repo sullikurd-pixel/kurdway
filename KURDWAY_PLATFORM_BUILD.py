@@ -169,6 +169,8 @@ def backstage_center():
  #customer-nav button.active{background:#202e5c;color:white;border-color:#ffdb65}
  .customer-view article{border-radius:15px}
  """
+    for name in ("admin.css","customer.css"):
+        new[name]="\n".join(line.rstrip() for line in new[name].splitlines()).rstrip()+"\n"
     new["platform_preview.py"]=PREVIEW
     new["test_platform_build.py"]=TESTS
     backup=Path.home()/"kurdway-backups"/("PLATFORM-"+datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f"))

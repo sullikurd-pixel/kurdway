@@ -443,3 +443,6 @@ by('deleteCatalogue').onclick=async()=>{
 };
 language();
 loadCatalogue(false);
+
+// V54.3 Destination handoff: mapped point only, not an established trailhead.
+(()=>{const p=new URLSearchParams(location.search);if(!p.has('lat')||!p.has('lon'))return;const lat=Number(p.get('lat')),lon=Number(p.get('lon'));if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;const label=(p.get('q')||'Selected destination').slice(0,100);let attempts=0;const timer=setInterval(()=>{if(++attempts>120){clearInterval(timer);return}if(!ready)return;clearInterval(timer);const f=features.find(f=>Math.abs(f.geometry.coordinates[0]-lon)<0.00001&&Math.abs(f.geometry.coordinates[1]-lat)<0.00001);if(f){openPanel('explorePanel');showProfile(f)}const msg=document.createElement('div');msg.textContent=label+' · mapped destination, not a verified trailhead';new maplibregl.Marker({color:'#202e5c'}).setLngLat([lon,lat]).setPopup(new maplibregl.Popup().setDOMContent(msg)).addTo(map);map.flyTo({center:[lon,lat],zoom:12});},250)})();

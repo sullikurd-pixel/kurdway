@@ -29,3 +29,10 @@ function drawAnalytics(d){
 async function refresh(){try{await load();by('panelstatus').textContent='Data refreshed.'}catch{by('panelstatus').textContent='Could not refresh data.'}}
 by('period').addEventListener('change',refresh);
 by('refresh').addEventListener('click',refresh);
+
+
+// Community moderation, explicit owner decisions only.
+(()=>{const root=document.getElementById('communityQueue'),button=document.getElementById('communityRefresh');if(!root||!button)return;
+async function load(){root.textContent='Loading…';try{const r=await fetch('/api/admin/community',{cache:'no-store'});if(!r.ok)throw Error('Owner session required');const d=await r.json();root.replaceChildren();for(const p of d.queue){const a=document.createElement('article'),t=document.createElement('p');t.textContent=p.body;a.append(t);const meta=document.createElement('p');meta.textContent=p.state+' · Reports: '+p.reports;a.append(meta);for(const state of ['approved','rejected']){const b=document.createElement('button');b.textContent=state==='approved'?'Approve':'Reject';b.onclick=async()=>{if(!confirm('Set post '+p.id+' to '+state+'?'))return;b.disabled=true;try{const r=await fetch('/api/admin/community/'+p.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state})});if(!r.ok)throw Error('Decision failed');await load()}catch(e){alert(e.message)}finally{b.disabled=false}};a.append(b)}root.append(a)}if(!d.queue.length)root.textContent='No pending or reported posts.'}catch(e){root.textContent=e.message}}
+button.onclick=load;document.getElementById('logout')?.addEventListener('click',()=>root.replaceChildren());
+})();

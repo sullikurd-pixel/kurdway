@@ -2,6 +2,7 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
 from database import initialize
+from community import router as community_router, init_community
 from geography import router as geography_router, init_geography
 from places_catalogue import router as places_router, initialize_places
 from weather import router as weather_router
@@ -19,6 +20,7 @@ async def lifespan(app):
     initialize()
     init_geography()
     initialize_places()
+    init_community()
     yield
 
 app = FastAPI(lifespan=lifespan, title="KURDWAY", version="0.8.0-rc1", docs_url=None, redoc_url=None, openapi_url=None)
@@ -27,6 +29,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1
 app.include_router(admin_router)
 app.include_router(account_router)
 app.include_router(customer_router)
+app.include_router(community_router)
 app.include_router(geography_router)
 from geographic_search import router as search_router
 app.include_router(search_router)
@@ -88,7 +91,7 @@ def backstage_center():
 
 @app.get("/{name}")
 def asset(name: str):
-    if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js", "maps.html", "maps.css", "maps.js", "maps-ui.js", "maps.webmanifest", "maps-sw.js", "places-ui.js", "route-ui.js"}:
+    if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js", "community.js", "community.css", "maps.html", "maps.css", "maps.js", "maps-ui.js", "maps.webmanifest", "maps-sw.js", "places-ui.js", "route-ui.js"}:
         raise HTTPException(status_code=404)
     path = ROOT / name
     if not path.is_file() or path.is_symlink():

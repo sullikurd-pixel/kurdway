@@ -2,6 +2,7 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
 from database import initialize
+from geo_expansion import router as expansion_router, init_expansion
 from community import router as community_router, init_community
 from geography import router as geography_router, init_geography
 from places_catalogue import router as places_router, initialize_places
@@ -21,6 +22,7 @@ async def lifespan(app):
     init_geography()
     initialize_places()
     init_community()
+    init_expansion()
     yield
 
 app = FastAPI(lifespan=lifespan, title="KURDWAY", version="0.8.0-rc1", docs_url=None, redoc_url=None, openapi_url=None)
@@ -30,6 +32,7 @@ app.include_router(admin_router)
 app.include_router(account_router)
 app.include_router(customer_router)
 app.include_router(community_router)
+app.include_router(expansion_router)
 app.include_router(geography_router)
 from geographic_search import router as search_router
 app.include_router(search_router)

@@ -7,7 +7,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from server import app
 from routing_preview import route_request
 
-PUBLIC=frozenset({"/offline-routes","/offline-routes.js","/offline-routes.css","/offline-routes-sw.js","/media-studio","/media-studio.js","/media-studio.css","/","/index.html","/outdoor.html","/maps","/maps.html","/brand-logo",
+PUBLIC=frozenset({"/api/geography/expansion","/api/geography/expansion/coverage","/offline-routes","/offline-routes.js","/offline-routes.css","/offline-routes-sw.js","/media-studio","/media-studio.js","/media-studio.css","/","/index.html","/outdoor.html","/maps","/maps.html","/brand-logo",
                  "/favicon.ico","/favicon.svg","/style.css","/app.js","/ui.js",
                  "/maps.css","/maps.js","/maps-ui.js","/places-ui.js","/route-ui.js",
                  "/maps.webmanifest","/maps-sw.js","/api/health","/api/geography/peaks",

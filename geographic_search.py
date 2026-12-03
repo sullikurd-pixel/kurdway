@@ -24,6 +24,11 @@ def search_rows(db,q,region,category,language,limit):
             if not names:continue
             values=[normalized(v) for v in names]
             rank=0 if needle in values else 1 if any(v.startswith(needle) for v in values) else 2 if any(needle in v for v in values) else 3
+            if rank==3 and len(needle)>=5 and needle.isascii() and needle.isalpha():
+                import re
+                folded=re.sub(r"([a-z])\1+",r"\1",needle)
+                if any(folded==re.sub(r"([a-z])\1+",r"\1",word) for v in values for word in v.split()):
+                    rank=3.5
             if rank==3 and needle!=kind:continue
             name=tags.get("name:"+language) or tags.get("name") or names[0]
             if not isinstance(name,str):name=names[0]

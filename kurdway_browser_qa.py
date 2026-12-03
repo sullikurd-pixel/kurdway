@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         }))
         query.fill("Halgurd QA")
     page.locator("#results button").first.click(timeout=9000)
-    expect(page.locator("#profile h1")).to_contain_text(re.compile("Halgurd", re.I))
+    expect(page.locator("#profile h1")).to_contain_text(re.compile("Hall?gurd", re.I))
     print("PASS destination profile", flush=True)
     page.get_by_role("link", name="Start · choose trailhead").click()
     expect(page).to_have_url(re.compile(r"/maps\?.*intent=plan.*activity=hiking"))

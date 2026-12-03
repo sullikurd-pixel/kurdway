@@ -111,6 +111,7 @@ el('exportRoute').onclick=()=>{
 const planKey='kurdway-saved-plans-v1';
 const notice=s=>el('planNotice').textContent=s;
 let selectedPlan=null;
+el('saveOfflineRoute').onclick=()=>{try{if(!confirm('Save this route privately in this browser?'))return;window.KurdwayOfflineRoutes.save(route,el('planName').value);notice('Route saved. Open Offline routes and prepare the page before travel.');}catch(e){notice(e.message);}};
 function validPoint(p){return p&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180;}
 function readPlans(){
  const raw=localStorage.getItem(planKey)||'[]';

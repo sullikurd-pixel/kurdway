@@ -7,7 +7,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from server import app
 from routing_preview import route_request
 
-PUBLIC=frozenset({"/map-expansion.js","/api/geography/expansion","/api/geography/expansion/coverage","/offline-routes","/offline-routes.js","/offline-routes.css","/offline-routes-sw.js","/media-studio","/media-studio.js","/media-studio.css","/","/index.html","/outdoor.html","/maps","/maps.html","/brand-logo",
+PUBLIC=frozenset({'/figma-ui/arrow.svg','/figma-ui/back-arrow.svg','/figma-ui/back-circle.svg','/figma-ui/bell.svg','/figma-ui/equipment.png','/figma-ui/explore-nav.svg','/figma-ui/food.png','/figma-ui/games.png','/figma-ui/heart.png','/figma-ui/hero-hiker.svg','/figma-ui/hero-landscape.svg','/figma-ui/hero-mask.svg','/figma-ui/hike.png','/figma-ui/home-nav.svg','/figma-ui/instructors.png','/figma-ui/map-marker.png','/figma-ui/menu.svg','/figma-ui/stay.png','/figma-ui/tracks.png',"/map-expansion.js","/api/geography/expansion","/api/geography/expansion/coverage","/offline-routes","/offline-routes.js","/offline-routes.css","/offline-routes-sw.js","/media-studio","/media-studio.js","/media-studio.css","/","/index.html","/outdoor.html","/maps","/maps.html","/brand-logo",
                  "/favicon.ico","/favicon.svg","/style.css","/app.js","/ui.js",
                  "/maps.css","/maps.js","/maps-ui.js","/places-ui.js","/route-ui.js",
                  "/maps.webmanifest","/maps-sw.js","/api/health","/api/geography/peaks",

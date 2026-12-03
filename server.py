@@ -104,6 +104,13 @@ def offline_routes():
     if not path.is_file() or path.is_symlink():raise HTTPException(404)
     return FileResponse(path,media_type="text/html",headers={"Cache-Control":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
 
+@app.get("/figma-ui/{name}")
+def figma_ui(name: str):
+    if name not in ['arrow.svg', 'back-arrow.svg', 'back-circle.svg', 'bell.svg', 'equipment.png', 'explore-nav.svg', 'food.png', 'games.png', 'heart.png', 'hero-hiker.svg', 'hero-landscape.svg', 'hero-mask.svg', 'hike.png', 'home-nav.svg', 'instructors.png', 'map-marker.png', 'menu.svg', 'stay.png', 'tracks.png']:raise HTTPException(404)
+    path=ROOT/"design-assets"/"figma-ui"/name
+    if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(ROOT):raise HTTPException(404)
+    return FileResponse(path,headers={"X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox","Cache-Control":"no-cache"})
+
 @app.get("/{name}")
 def asset(name: str):
     if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js", "community.js", "community.css", "media-studio.js", "media-studio.css", "offline-routes.js", "offline-routes.css", "offline-routes-sw.js", "map-expansion.js", "maps.html", "maps.css", "maps.js", "maps-ui.js", "maps.webmanifest", "maps-sw.js", "places-ui.js", "route-ui.js"}:

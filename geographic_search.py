@@ -5,8 +5,10 @@ from contextlib import closing
 from fastapi import APIRouter,Request,Query,HTTPException
 from database import connect
 from geography import BOXES
+from geo_expansion_search import expanded_ranked
+from KURDWAY_GEODATA_EXPANSION_BUILD import CATEGORIES as EXTRA_CATEGORIES
 router=APIRouter()
-CATEGORIES={"all","mountain","city","town","village","hamlet"}
+CATEGORIES={"all","mountain","city","town","village","hamlet"} | EXTRA_CATEGORIES
 def normalized(s):
     return "".join(c for c in unicodedata.normalize("NFKD",s.casefold()) if not unicodedata.combining(c))
 def search_rows(db,q,region,category,language,limit):
@@ -35,6 +37,7 @@ def search_rows(db,q,region,category,language,limit):
             p={"name":name,"region":r,"category":kind,"osm_type":"node","osm_id":str(i),"verification":"unverified","navigation_verified":False,"position_type":"mapped_point","source":"OpenStreetMap","source_url":f"https://www.openstreetmap.org/node/{i}"}
             if isinstance(tags.get("ele"),str):p["ele"]=tags["ele"]
             matches.append((rank,name.casefold(),str(i),{"type":"Feature","id":f"{r}:{kind}:{i}","geometry":{"type":"Point","coordinates":[lon,lat]},"properties":p}))
+    matches.extend(expanded_ranked(db,q,region,category,language,limit))
     matches.sort(key=lambda x:x[:3])
     return [x[3] for x in matches[:limit]]
 @router.get("/api/geography/search")
@@ -45,7 +48,7 @@ def search(request:Request,q:str=Query(min_length=2,max_length=100),region:str="
         return {"type":"FeatureCollection","features":[],"coverage":"Category not imported in this preview"}
     if len(q.strip())<2:raise HTTPException(422,"Enter a search term")
     with closing(connect()) as db:rows=search_rows(db,q,region,category,language,limit)
-    return {"type":"FeatureCollection","features":rows,"attribution":"© OpenStreetMap contributors (ODbL)","coverage":"Existing imported peaks and settlements only; not verified trailheads"}
+    return {"type":"FeatureCollection","features":rows,"attribution":"© OpenStreetMap contributors (ODbL)","coverage":"Imported peaks, settlements, interest points and geometry references; not verified trailheads"}
 @router.get("/api/geography/coverage")
 def coverage(request:Request):
     if not request.client or request.client.host not in ("127.0.0.1","::1"):raise HTTPException(403)

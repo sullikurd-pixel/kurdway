@@ -248,4 +248,23 @@ window.scrollTo(0,0);
 }
 for(const region of Array.from(by('regions').children).filter((_,i)=>i!==2)){const card=region.cloneNode(true);card.addEventListener('click',()=>region.click());for(const im of card.querySelectorAll('img'))im.onerror=()=>im.hidden=true;by('home-gallery').append(card)}
 window.addEventListener('hashchange',selectScreen);selectScreen();
+
+// KURDWAY NAVIGATION BUILD 1: explicitly save public search results only.
+const kwNavBox=mk('div');kwNavBox.className='panel';
+const kwNavInfo=mk('p','Offline search: save an individual search for use without internet. This is not an offline map.');
+const kwNavSave=mk('button','Save current results offline');kwNavSave.type='button';kwNavSave.disabled=true;
+const kwNavDelete=mk('button','Delete saved search');kwNavDelete.type='button';
+kwNavBox.append(kwNavInfo,kwNavSave,kwNavDelete);by('results').after(kwNavBox);
+let kwNavLast=null;
+const kwNavKey='kurdway-public-search-v1';
+kwNavSave.onclick=()=>{try{if(!kwNavLast)throw Error();localStorage.setItem(kwNavKey,JSON.stringify(kwNavLast));kwNavInfo.textContent='Public search saved on this device. No offline route guidance.'}catch(e){kwNavInfo.textContent='Unable to save search.'}};
+kwNavDelete.onclick=()=>{try{localStorage.removeItem(kwNavKey);kwNavInfo.textContent='Saved search deleted.'}catch(e){kwNavInfo.textContent='Unable to delete saved search.'}};
+const kwOriginalLookup=lookup;
+lookup=async(q,signal)=>{
+ kwNavLast=null;kwNavSave.disabled=true;
+ const key=[q,by('region').value,by('category').value].join('|');
+ try{const data=await kwOriginalLookup(q,signal);if(signal.aborted)throw new DOMException('Aborted','AbortError');if(data.type==='FeatureCollection'&&Array.isArray(data.features)&&data.features.length<=60){kwNavLast={key,data,savedAt:new Date().toISOString()};kwNavSave.disabled=false;kwNavInfo.textContent='Online catalogue results. Save for offline access.'}return data}
+ catch(e){if(signal.aborted)throw e;let saved;try{saved=JSON.parse(localStorage.getItem(kwNavKey)||'null')}catch(err){}if(saved?.key===key&&saved.data?.type==='FeatureCollection'&&Array.isArray(saved.data.features)){kwNavInfo.textContent='Saved catalogue results from '+saved.savedAt+'. No offline map or weather.';return saved.data}throw e}
+};
+
 </script></body></html>

@@ -28,6 +28,8 @@ app.include_router(admin_router)
 app.include_router(account_router)
 app.include_router(customer_router)
 app.include_router(geography_router)
+from geographic_search import router as search_router
+app.include_router(search_router)
 app.include_router(places_router)
 app.include_router(weather_router)
 app.include_router(routing_router)

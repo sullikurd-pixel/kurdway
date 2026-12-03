@@ -10,7 +10,7 @@ PUBLIC=frozenset({"/","/index.html","/outdoor.html","/maps","/maps.html","/brand
                  "/favicon.ico","/favicon.svg","/style.css","/app.js","/ui.js",
                  "/maps.css","/maps.js","/maps-ui.js","/places-ui.js","/route-ui.js",
                  "/maps.webmanifest","/maps-sw.js","/api/health","/api/geography/peaks",
-                 "/api/geography/places","/api/geography/search","/api/weather",
+                 "/api/geography/places","/api/geography/search","/api/geography/coverage","/api/weather",
                  "/outdoor-photo/iq","/outdoor-photo/ir","/outdoor-photo/sy"})
 def preview_allowed(method,path):
     return method in {"GET","HEAD"} and path in PUBLIC

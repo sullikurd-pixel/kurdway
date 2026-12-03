@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from server import app
 
-PUBLIC=frozenset({"/","/index.html","/outdoor.html","/maps","/maps.html","/brand-logo",
+PUBLIC=frozenset({"/media-studio","/media-studio.js","/media-studio.css","/","/index.html","/outdoor.html","/maps","/maps.html","/brand-logo",
                  "/favicon.ico","/favicon.svg","/style.css","/app.js","/ui.js",
                  "/maps.css","/maps.js","/maps-ui.js","/places-ui.js","/route-ui.js",
                  "/maps.webmanifest","/maps-sw.js","/api/health","/api/geography/peaks",

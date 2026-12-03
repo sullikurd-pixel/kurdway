@@ -31,5 +31,17 @@
     "file": "rojava.jpg",
     "sha256": "e88c68d0bcf834f7dd6ecc333b527ad7fb0ab3f8bef30590c2c999038e63f8ee",
     "ai_generated": false
+  },
+  {
+    "title": "Hakkâri Cilo Dağları.jpg",
+    "author": "Candanozgenkrusa",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hakk%C3%A2ri_Cilo_Da%C4%9Flar%C4%B1.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "region": "tr",
+    "file": "bakur.jpg",
+    "sha256": "fd945cb2e96504f28e590a47faa3c1dc3c9b93c8ba66535b26fefc543cc2e1b1",
+    "ai_generated": false,
+    "changes": "Resized and re-encoded as JPEG."
   }
 ]

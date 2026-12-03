@@ -31,10 +31,13 @@ function refresh(){
  el('waypoints').replaceChildren();
  points.forEach((p,i)=>{const li=document.createElement('li');li.textContent=(i===0?'Start':i===points.length-1?'Destination':'Via')+' · '+p.lat.toFixed(5)+', '+p.lon.toFixed(5);for(const [label,action,disabled] of [['↑',()=>{[points[i-1],points[i]]=[points[i],points[i-1]];},i===0],['↓',()=>{[points[i+1],points[i]]=[points[i],points[i+1]];},i===points.length-1],['Remove',()=>points.splice(i,1),false]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.setAttribute('aria-label',label+' waypoint '+(i+1));b.onclick=()=>{resetEndpoints();invalidate();action();refresh();if(points.length>=2)el('calculateRoute').click();};li.append(b);}el('waypoints').append(li);});
  el('calculateRoute').disabled=points.length<2||!!request;
+ el('calculateReturn').hidden=points.length<2;
+ el('calculateReturn').disabled=points.length<2||!!request||picking;
  el('undoWaypoint').disabled=!points.length;
  el('exportRoute').disabled=!route;
  draw();
 }
+window.addEventListener('kurdway:map-ready',draw);
 function invalidate(){
  stopVoiceTrip();
  originGeneration++;
@@ -97,9 +100,20 @@ el('calculateRoute').onclick=async()=>{
  route=data;refresh();
  msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated'+(el('routeActivity').value==='running'?' (walking pace)':'')+(Number.isFinite(data.ascent_m)?' · ↑ '+data.ascent_m+' m':'')+(data.endpoint_offsets_m?.end>10?' · Mapped path ends '+data.endpoint_offsets_m.end+' m before/away from destination':'')+' · '+data.source+' · Unverified route. Check access and hazards. Follow map only; no turn-by-turn guidance.');
  for(const step of data.instructions||[]){const li=document.createElement('li');li.textContent=step.instruction+' · '+step.distance_m+' m';el('routeInstructions').append(li);}
- const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});
+ if(ready&&map){const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});}
  }catch(e){if(gen===revision){msg(e.name==='AbortError'?'Route calculation timed out.':e.message);el('buildEndpoints').hidden=!endpointMode;}}
  finally{clearTimeout(timer);if(gen===revision){request=null;refresh();}}
+};
+el('calculateReturn').onclick=()=>{
+ if(points.length<2||request||picking)return;
+ resetEndpoints();
+ selectedPlan=null;
+ points=[...points].reverse();
+ for(const [field,point] of [['routeFrom',points[0]],['routeTo',points.at(-1)]]){
+  el(field).value=point.lat.toFixed(5)+', '+point.lon.toFixed(5);
+ }
+ endpointMsg('Start and destination swapped. Calculating the opposite direction.');
+ el('calculateRoute').click();
 };
 el('exportRoute').onclick=()=>{
  if(!route)return;
@@ -241,7 +255,7 @@ el('gpsFrom').onclick=()=>{
 };
 el('swapEndpoints').onclick=()=>{endpointGeneration++;[endpointDraft.From,endpointDraft.To]=[endpointDraft.To,endpointDraft.From];const a=el('routeFrom'),b=el('routeTo');[a.value,b.value]=[b.value,a.value];el('fromResults').replaceChildren();el('toResults').replaceChildren();endpointMsg('Start and destination swapped.');autoEndpoints();};
 function buildEndpoints(automatic=false){
- if(picking||!ready){endpointMsg('Wait until the map is ready.');return;}
+ if(picking){endpointMsg('Finish selecting a point on the map first.');return;}
  const a=endpointDraft.From||coordinateInput(el('routeFrom').value),b=endpointDraft.To||coordinateInput(el('routeTo').value);
  if(!validPoint(a)||!validPoint(b)){endpointMsg('Select a result or valid coordinates for both endpoints.');return;}
  if(distance([a.lon,a.lat],[b.lon,b.lat])<1){endpointMsg('Choose different start and destination points.');return;}

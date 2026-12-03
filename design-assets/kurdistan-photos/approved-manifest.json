@@ -1,0 +1,35 @@
+[
+  {
+    "title": "Kharand Valley between Rawanduz and Soran 2.jpg",
+    "author": "Leviclancy",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kharand_Valley_between_Rawanduz_and_Soran_2.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "region": "iq",
+    "file": "basur.jpg",
+    "sha256": "584c2d5c94fb5a2da2f7d3dd00da7cf203b5f9f3dd3d0af972b90cac56d94e41",
+    "ai_generated": false
+  },
+  {
+    "title": "A typical landscape of the Hawraman region, Kurdistan.jpg",
+    "author": "Adnan Moradi",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:A_typical_landscape_of_the_Hawraman_region,_Kurdistan.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "region": "ir",
+    "file": "rojhilat.jpg",
+    "sha256": "be4ab97cc8f75e138574f0ae76b8225f75238d58e561eb510da721ee35a80eaa",
+    "ai_generated": false
+  },
+  {
+    "title": "تلال جبل حلب.JPG",
+    "author": "عمرو بن كلثوم",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:تلال_جبل_حلب.JPG",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "region": "sy",
+    "file": "rojava.jpg",
+    "sha256": "e88c68d0bcf834f7dd6ecc333b527ad7fb0ab3f8bef30590c2c999038e63f8ee",
+    "ai_generated": false
+  }
+]

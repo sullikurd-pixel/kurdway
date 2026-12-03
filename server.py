@@ -54,7 +54,8 @@ def maps():
 
 @app.get("/brand-logo")
 def brand_logo():
-    logo=Path.home()/".kurdway"/"brand-logo.jpg"
+    logo=ROOT/"design-assets"/"branding"/"kurdway-en.jpg"
+    if not logo.is_file():logo=Path.home()/".kurdway"/"brand-logo.jpg"
     if logo.is_file() and not logo.is_symlink():
         return FileResponse(logo,media_type="image/jpeg",headers={"X-Content-Type-Options":"nosniff","Cache-Control":"no-cache"})
     return asset("favicon.svg")

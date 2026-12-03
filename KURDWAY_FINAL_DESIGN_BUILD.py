@@ -151,7 +151,18 @@ def figma_ui(name: str):
             data=dest.read_bytes()
             if not 0<len(data)<=10000000:raise ValueError("Invalid asset size")
             if dest.suffix==".png":
-                if not data.startswith(b"\x89PNG\r\n\x1a\n"):raise ValueError("Invalid PNG "+key)
+                # Figma may deliver JPEG or WebP content even for a PNG-named asset.
+                from PIL import Image
+                from io import BytesIO
+                with Image.open(BytesIO(data)) as im:
+                    if im.format not in ("PNG","JPEG","WEBP"):raise ValueError("Unsupported raster format "+key+": "+str(im.format))
+                    if im.width*im.height>16000000:raise ValueError("Oversized image "+key)
+                    fmt=im.format
+                    im.verify()
+                with Image.open(BytesIO(data)) as im:
+                    im.load()
+                    im.convert("RGBA").save(dest,format="PNG")
+                print("Verified raster:",key,fmt,"-> PNG")
             elif b"<svg" not in data[:2000] or b"<script" in data.lower() or b"<!doctype html" in data.lower():raise ValueError("Invalid SVG "+key)
         p.write_text(s);server.write_text(new_server);preview.write_text(new_preview)
         test.write_text("""from pathlib import Path

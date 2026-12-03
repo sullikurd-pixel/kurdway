@@ -12,3 +12,15 @@ def test_final_design():
     c=TestClient(app,base_url="http://localhost")
     assert c.get("/figma-ui/hike.png").status_code==200
     assert c.get("/figma-ui/missing.png").status_code==404
+
+
+def test_four_regions_and_home():
+    h=Path(__file__).with_name("outdoor.html").read_text()
+    assert ".filter((_,i)=>i!==2)" not in h
+    assert 'data-region="tr"]{grid-area:2/1}' in h
+    assert "a.dataset.region=id" in h
+    assert preview_allowed("GET","/outdoor-photo/tr")
+    assert not preview_allowed("POST","/outdoor-photo/tr")
+    c=TestClient(app,base_url="http://localhost")
+    assert c.get("/").content==c.get("/outdoor.html").content
+    assert c.get("/index.html").status_code==200

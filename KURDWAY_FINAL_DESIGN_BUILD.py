@@ -9,8 +9,8 @@ CSS=r'''
 /* FINAL DESIGN: original four-screen reference */
 /* Figma assets served locally; regional photographs are not template photos. */
 :root{--g:#202e5c;--gold:#ffdb65;--muted:#64748b;font-family:Poppins,system-ui,sans-serif;background:#ebffbd}
-body{max-width:480px;margin:auto;background:#fff;min-height:100dvh;padding-bottom:85px}
-header,main{max-width:480px;padding:14px 16px}
+body{max-width:430px;margin:auto;background:#fff;min-height:100dvh;padding-bottom:85px}
+header,main{max-width:430px;padding:14px 16px}
 header{border:0;background:#fff;position:sticky;top:0;z-index:12}
 .brand{font-size:15px;letter-spacing:0}.brand img{width:37px;height:37px}
 .hero{background:#fff;min-height:218px;padding:0;gap:12px;grid-template-columns:1.05fr 1fr}
@@ -25,7 +25,7 @@ header{border:0;background:#fff;position:sticky;top:0;z-index:12}
 #explore-screen .region div:last-child{display:grid;grid-template-columns:1fr auto;gap:0;padding:10px 0}
 #explore-screen .region small{grid-column:1}
 #explore-screen .region div:last-child:after{content:'View more';grid-column:2;grid-row:1/span 2;align-self:start;margin:0;border-radius:5px;padding:7px 10px}
-.bottom{left:50%;right:auto;transform:translateX(-50%);width:min(96%,464px);bottom:max(8px,env(safe-area-inset-bottom));border:1px solid #d6dae5;border-radius:15px;box-shadow:0 3px 8px #202e5c20;padding:4px;gap:0}
+.bottom{left:50%;right:auto;transform:translateX(-50%);width:min(96%,414px);bottom:max(8px,env(safe-area-inset-bottom));border:1px solid #d6dae5;border-radius:15px;box-shadow:0 3px 8px #202e5c20;padding:4px;gap:0}
 .bottom a{color:#929cb6;min-height:48px;font-size:11px}.bottom a[aria-current=page]{color:#202e5c;background:white}
 .bottom svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .destination h1{font-weight:550;font-size:29px;letter-spacing:-.02em}
@@ -76,7 +76,34 @@ def main():
     if any(x.is_symlink() for x in (server,preview,test,folder)):raise SystemExit("Unsafe paths")
     if p.is_symlink():raise SystemExit("Unsafe source")
     old=p.read_text()
-    if "FINAL DESIGN: original four-screen reference" in old:print("FINAL DESIGN ALREADY INSTALLED");return
+    if "Figma assets served locally; regional photographs are not template photos." in old:
+        if not folder.is_dir() or not test.is_file():raise SystemExit("Incomplete Figma install; preserve files for review")
+        subprocess.run([sys.executable,"-m","pytest","-q"],cwd=ROOT,check=True)
+        print("FIGMA DESIGN ALREADY INSTALLED AND TESTED");return
+    original=old
+    if "FINAL DESIGN: original four-screen reference" in old:
+        # Recover only the known earlier installer output, never discard other edits.
+        import importlib.util
+        legacy=ROOT/"KURDWAY_LEGACY_DESIGN_CHECK.py"
+        if legacy.exists():raise SystemExit("Legacy check file already exists")
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            lp=Path(td)/"legacy.py"
+            lp.write_bytes(subprocess.check_output(["git","show","dd3abf4^:KURDWAY_FINAL_DESIGN_BUILD.py"],cwd=ROOT))
+            spec=importlib.util.spec_from_file_location("legacy_design",lp)
+            m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+            base=subprocess.check_output(["git","show","HEAD:outdoor.html"],cwd=ROOT,text=True)
+            expected=base.replace("</style>",m.CSS+"</style>",1)
+            expected=expected.replace('<section id="tools-screen" hidden>',m.TRACK+'<section id="tools-screen" hidden>',1)
+            expected=expected.replace("tracks.href=mapURL;tracks.className","tracks.href='#tracks';tracks.onclick=e=>{e.preventDefault();showTracks(f,mapURL)};tracks.className",1)
+            expected=expected.replace("location.hash==='#destination'&&selectedDestination?'destination':'home'","location.hash==='#tracks'&&selectedDestination?'tracks':location.hash==='#destination'&&selectedDestination?'destination':'home'",1)
+            expected=expected.replace("['home','explore','tools','destination']","['home','explore','tools','destination','tracks']",1)
+            expected=expected.replace("</script>",m.JS+"</script>",1)
+            expected=expected.replace('<option value="camping">Camping</option>','<option value="camp_site">Camping</option><option value="spring">Water sources</option><option value="parking">Parking</option><option value="toilets">Toilets</option><option value="hospital">Hospitals</option>',1)
+            expected=expected.replace("panel.append(start,mk('p'","if(p.position_type==='geometry_reference'){start.hidden=true;activities.firstChild.removeAttribute('href');}panel.append(start,mk('p'",1)
+            if old!=expected:raise SystemExit("Local design differs from known legacy output; no files changed")
+            old=base
+        print("Verified legacy layout; upgrading without discarding other edits")
     def rep(s,a,b):
         if s.count(a)!=1:raise ValueError("Unexpected anchor: "+a)
         return s.replace(a,b,1)
@@ -147,6 +174,6 @@ def test_final_design():
         subprocess.run([sys.executable,"-m","pytest","-q"],cwd=ROOT,check=True)
         subprocess.run(["git","diff","--check"],cwd=ROOT,check=True)
     except BaseException:
-        p.write_text(old);server.write_text(old_server);preview.write_text(old_preview);test.unlink(missing_ok=True);shutil.rmtree(folder);raise
+        p.write_text(original);server.write_text(old_server);preview.write_text(old_preview);test.unlink(missing_ok=True);shutil.rmtree(folder);raise
     print("FINAL DESIGN BUILD PASS — local Figma assets installed; browser verification required")
 if __name__=="__main__":main()

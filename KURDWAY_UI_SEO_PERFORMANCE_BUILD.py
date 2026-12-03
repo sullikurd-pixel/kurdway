@@ -11,7 +11,7 @@ from io import BytesIO
 from PIL import Image, ImageOps
 ROOT=Path(__file__).resolve().parent
 PHOTOS={
-"qendil":("Qandil mountain, Hajiawa, Kurdistan- Iraq.jpg","Wary Abdullah"),
+"qendil":("qendil-3-w900-h900.jpeg","KURDSHOP"),
 "bakur":("Hakkâri Cilo Dağları.jpg","Candanozgenkrusa")
 }
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -46,14 +46,16 @@ def main():
         for key,(title,author) in PHOTOS.items():
             name=title.replace(" ","_");digest=hashlib.md5(name.encode()).hexdigest()
             url="https://upload.wikimedia.org/wikipedia/commons/"+digest[0]+"/"+digest[:2]+"/"+quote(name)
+            if key=="qendil":url="https://kurdshop.net/content/upload/1/root/"+name
             data=download(url,tmp)
-            source="https://commons.wikimedia.org/wiki/File:"+quote(name)
+            source="https://kurdshop.net/en/geography/1725" if key=="qendil" else "https://commons.wikimedia.org/wiki/File:"+quote(name)
             record={"name":key,"title":title,"author":author,"source":source,"license":"CC BY-SA 4.0","license_url":"https://creativecommons.org/licenses/by-sa/4.0/","original_sha256":sha(data),"modification":"Resized and compressed; display crop","files":{}}
             for width in (480,960):
                 filename=f"{key}-{width}.webp";b=encode(data,width,"WEBP")
                 paths[photo_dir/filename]=b;record["files"][filename]=sha(b)
             if key=="bakur":
                 b=encode(data,960,"JPEG");paths[photo_dir/"bakur.jpg"]=b;record["files"]["bakur.jpg"]=sha(b)
+            if key=="qendil":record.update(license="Permission reported by project owner",license_url=None,original_url=url)
             manifest.append(record)
         for key in ("basur","rojhilat","rojava"):
             f=photo_dir/(key+".jpg")
@@ -69,9 +71,9 @@ def main():
 <meta property="og:image" content="/outdoor-image/qendil-960.webp">
 <link rel="icon" type="image/jpeg" href="/brand-logo">
 <link rel="preload" as="image" href="/outdoor-image/qendil-480.webp" imagesrcset="/outdoor-image/qendil-480.webp 480w, /outdoor-image/qendil-960.webp 960w" imagesizes="(min-width:850px) 360px, 45vw">''')
-    html=rep(html,'<div class="kw-art" aria-hidden="true"><img class="landscape" src="/figma-ui/hero-landscape.svg" alt=""><img class="hiker" src="/figma-ui/hero-hiker.svg" alt=""></div>','''<div class="kw-art kw-qendil"><img src="/outdoor-image/qendil-480.webp" srcset="/outdoor-image/qendil-480.webp 480w, /outdoor-image/qendil-960.webp 960w" sizes="(min-width:850px) 360px, 45vw" width="480" height="320" fetchpriority="high" decoding="async" alt="Qendil mountains near Hajiawa, Kurdistan, Iraq"><small>Qendil · Wary Abdullah</small></div>''')
+    html=rep(html,'<div class="kw-art" aria-hidden="true"><img class="landscape" src="/figma-ui/hero-landscape.svg" alt=""><img class="hiker" src="/figma-ui/hero-hiker.svg" alt=""></div>','''<div class="kw-art kw-qendil"><img src="/outdoor-image/qendil-480.webp" srcset="/outdoor-image/qendil-480.webp 480w, /outdoor-image/qendil-960.webp 960w" sizes="(min-width:850px) 360px, 45vw" width="480" height="320" fetchpriority="high" decoding="async" alt="Qendil mountains, Kurdistan"><small>Qendil · KURDSHOP</small></div>''')
     html=rep(html,"im.src='/outdoor-photo/'+id;cover.append(im)","const file={iq:'basur',ir:'rojhilat',tr:'bakur',sy:'rojava'}[id];im.src='/outdoor-image/'+file+'-480.webp';im.srcset='/outdoor-image/'+file+'-480.webp 480w, /outdoor-image/'+file+'-960.webp 960w';im.sizes='(min-width:850px) 360px, 45vw';im.width=480;im.height=320;im.decoding='async';cover.append(im)")
-    html=rep(html,"<summary>Photo credits & map sources</summary>","""<summary>Photo credits & map sources</summary><p><a href="https://commons.wikimedia.org/wiki/File:Qandil_mountain,_Hajiawa,_Kurdistan-_Iraq.jpg">Qendil — Wary Abdullah</a> · <a href="https://commons.wikimedia.org/wiki/File:Hakk%C3%A2ri_Cilo_Da%C4%9Flar%C4%B1.jpg">Cilo — Candanozgenkrusa</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Resized and compressed derivatives, cropped for display, under the same license.</p>""")
+    html=rep(html,"<summary>Photo credits & map sources</summary>","""<summary>Photo credits & map sources</summary><p><a href="https://kurdshop.net/en/geography/1725">Qendil — KURDSHOP (used with permission reported by project owner)</a> · <a href="https://commons.wikimedia.org/wiki/File:Hakk%C3%A2ri_Cilo_Da%C4%9Flar%C4%B1.jpg">Cilo — Candanozgenkrusa</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. CC BY-SA applies to the Cilo image only in this credit. Images resized and compressed, cropped for display.</p>""")
     html=rep(html,"</style>",'''
 /* KURDWAY PERFORMANCE V1 */
 .hero .kw-qendil{width:100%;max-width:none;height:220px;position:relative;overflow:hidden;border-radius:20px}
@@ -117,7 +119,7 @@ def test_performance_assets():
     c=TestClient(app,base_url="http://localhost")
     h=c.get("/").text
     assert 'name="robots" content="noindex,nofollow"' in h
-    assert 'fetchpriority="high"' in h and "Qendil mountains near Hajiawa" in h
+    assert 'fetchpriority="high"' in h and "Qendil mountains, Kurdistan" in h
     assert "Disallow: /" in c.get("/robots.txt").text
     for name in ("qendil","bakur","basur","rojhilat","rojava"):
         for size in (480,960):

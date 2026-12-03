@@ -46,7 +46,7 @@ def health():
 
 @app.get("/")
 def home():
-    return asset("index.html")
+    return outdoor_home()
 
 @app.get("/maps")
 def maps():
@@ -73,7 +73,7 @@ def outdoor_home():
 
 @app.get("/outdoor-photo/{region}")
 def outdoor_photo(region: str):
-    names = {"iq": "basur.jpg", "ir": "rojhilat.jpg", "sy": "rojava.jpg"}
+    names = {"iq": "basur.jpg", "ir": "rojhilat.jpg", "sy": "rojava.jpg", "tr": "bakur.jpg"}
     name = names.get(region)
     if not name:
         raise HTTPException(status_code=404)

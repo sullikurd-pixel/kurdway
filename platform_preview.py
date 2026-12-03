@@ -5,6 +5,7 @@ import uvicorn
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from server import app
+from routing_preview import route_request
 
 PUBLIC=frozenset({"/media-studio","/media-studio.js","/media-studio.css","/","/index.html","/outdoor.html","/maps","/maps.html","/brand-logo",
                  "/favicon.ico","/favicon.svg","/style.css","/app.js","/ui.js",
@@ -18,6 +19,8 @@ def preview_allowed(method,path):
 class ReadOnlyPreview:
     def __init__(self,app):self.app=app
     async def __call__(self,scope,receive,send):
+        if scope["type"]=="http" and scope["method"]=="POST" and scope["path"]=="/api/routes/plan":
+            return await route_request(self.app,scope,receive,send)
         if scope["type"]=="http" and not preview_allowed(scope["method"],scope["path"]):
             return await JSONResponse({"detail":"Not available in read-only preview"},status_code=403,headers={"Cache-Control":"no-store"})(scope,receive,send)
         if scope["type"]=="websocket":

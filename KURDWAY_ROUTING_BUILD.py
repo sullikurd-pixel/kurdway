@@ -8,7 +8,7 @@ from urllib.request import urlopen,Request
 from contextlib import closing
 ROOT=Path(__file__).resolve().parent
 BASE=Path.home()/".kurdway-routing"
-IMAGE="ghcr.io/abrensch/brouter:v1.7.10"
+IMAGE="ghcr.io/abrensch/brouter@sha256:8c6e3f6d187b125e8ee6eea4d60d6ab3e26f722ec352aa03aca1479fa0b52f99"
 BOXES=((34.5,42,37.5,46.5),(33,44.5,38.5,48.5),(36.5,38,40.5,45),(35.5,36,37.5,42.5))
 def tiles():
     return sorted({f"E{x}_N{y}.rd5" for s,w,n,e in BOXES for x in range(math.floor(w/5)*5,math.floor(e/5)*5+1,5) for y in range(math.floor(s/5)*5,math.floor(n/5)*5+1,5)})

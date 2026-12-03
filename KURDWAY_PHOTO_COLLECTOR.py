@@ -9,7 +9,7 @@ import requests
 from bs4 import BeautifulSoup
 from PIL import Image,ImageOps
 BASE="https://kurdshop.net"
-AGENT="KurdwayPhotoCollector/1.1"
+AGENT="KurdwayPhotoCollector/1.2"
 Image.MAX_IMAGE_PIXELS=40_000_000
 def local(u):
     p=urlsplit(u)
@@ -52,7 +52,15 @@ class Collector:
             rp=RobotFileParser();rp.set_url("https://"+host+"/robots.txt")
             try:
                 b=self.raw(rp.url,512000)
-                if b is not None and b.lstrip().startswith(b"<"):raise ValueError("Invalid robots.txt")
+                if b is not None and b.lstrip().startswith(b"<"):
+                    soup=BeautifulSoup(b,"html.parser")
+                    title=soup.title.get_text(" ",strip=True) if soup.title else ""
+                    body=soup.get_text(" ",strip=True)
+                    if title.casefold()=="404 - file not found - /robots.txt" and "unable to find /robots.txt on our server" in body.casefold():
+                        print("ROBOTS: confirmed soft-404 (file absent); continuing with rate limits",flush=True)
+                        b=None
+                    else:
+                        raise ValueError("Invalid robots.txt; stopping conservatively")
                 rp.parse(b.decode("utf-8",errors="replace").splitlines() if b is not None else [])
                 self.a.delay=max(self.a.delay,rp.crawl_delay(AGENT) or 0,rp.crawl_delay("*") or 0)
                 self.robots[host]=rp

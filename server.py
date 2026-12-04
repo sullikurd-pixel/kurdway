@@ -36,10 +36,6 @@ app.include_router(routing_router)
 def health():
     return {"status": "ok", "project": "KURDWAY", "mode": "local-development", "version": app.version}
 
-@app.get("/")
-def home():
-    return asset("index.html")
-
 @app.get("/maps")
 def maps():
     return asset("maps.html")
@@ -74,6 +70,7 @@ def outdoor_manifest():
     )
 
 
+@app.get("/")
 @app.get("/outdoor.html")
 def outdoor_home():
     path = ROOT / "outdoor.html"

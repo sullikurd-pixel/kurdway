@@ -116,12 +116,23 @@ function addOutdoorDetails(){
  const familyFilter=poiFilter(['picnic_site','picnic_table','park','playground','viewpoint']);
  add({id:'kw-heritage',type:'circle','source-layer':'poi',minzoom:10,filter:heritageFilter,paint:{'circle-radius':10,'circle-color':'#7355a0','circle-stroke-color':'white','circle-stroke-width':2}});
  add({id:'kw-family',type:'circle','source-layer':'poi',minzoom:10,filter:familyFilter,paint:{'circle-radius':10,'circle-color':'#27814e','circle-stroke-color':'white','circle-stroke-width':2}});
- for(const [id,kind] of [['kw-heritage','Heritage place'],['kw-family','Recreation place'],['kw-source-peaks','Mountain'],['kw-camps','Campsite'],['kw-walking-paths','Mapped trail'],['kw-cycleways','Mapped cycleway']]){
+ for(const [id,kind] of [['kw-heritage','Heritage place'],['kw-family','Recreation place'],['kw-camps','Campsite'],['kw-walking-paths','Mapped trail'],['kw-cycleways','Mapped cycleway']]){
  map.on('click',id,e=>{if(e.features?.length)showOutdoorFeature(e.features[0],kind);});
  }
  if(!font)return;
  const labels=(id,layer,minzoom,filter,field,placement='point')=>add({id,type:'symbol','source-layer':layer,minzoom,filter,layout:{'symbol-placement':placement,'text-font':font,'text-field':field,'text-size':['interpolate',['linear'],['zoom'],8,11,16,14],'text-padding':2},paint:{'text-color':'#493624','text-halo-color':'#fff','text-halo-width':1.5}});
  labels('kw-source-peak-names','mountain_peak',7,['!=',named,''],['concat',named,['case',['has','ele'],['concat',' · ',['to-string',['get','ele']],' m'],'']]);
+ // Treat a summit label and its nearby icon as one touch target.
+ map.on('click',e=>{
+  if(map.getCanvas().style.cursor==='crosshair')return;
+  const layers=['kw-source-peak-names','kw-source-peaks','peak-labels','peak-dots'].filter(id=>map.getLayer(id));
+  if(!layers.length)return;
+  const {x,y}=e.point;
+  const hit=map.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]],{layers})
+   .find(feature=>feature.geometry?.type==='Point');
+  if(hit)showOutdoorFeature(hit,'Mountain');
+ });
+
  labels('kw-path-names','transportation_name',11,['all',['in',['get','class'],['literal',['path','track']]],['!=',named,'']],named,'line');
  labels('kw-heritage-names','poi',10,['all',heritageFilter,['!=',named,'']],named);
  labels('kw-family-names','poi',10,['all',familyFilter,['!=',named,'']],named);

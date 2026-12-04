@@ -144,3 +144,10 @@ body[data-map-panel="planPanel"]:has(.mountain-plan) #simpleDirections{display:n
 #visibleMountains small{white-space:nowrap;font-weight:400}
 .explore-options{margin-top:16px}
 @media(max-width:700px){#explorePanel{top:auto;bottom:calc(88px + env(safe-area-inset-bottom));max-height:40dvh}}
+
+header #mapHelp{min-height:44px;background:#fff;color:#183d2d;border:1px solid #c5d3c7;border-radius:22px;padding:8px 14px;white-space:nowrap}
+#mapHelpDialog{inline-size:min(370px,calc(100% - 32px));box-sizing:border-box;border:1px solid #c5d3c7;border-radius:18px;padding:20px;line-height:1.55}
+#mapHelpDialog::backdrop{background:#10241b70}
+#mapHelpDialog h2{margin:0}
+#mapHelpClose{min-height:44px}
+@media(max-width:700px){header #mapHelp{padding-inline:8px;font-size:12px}}

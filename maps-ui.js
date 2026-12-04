@@ -19,6 +19,25 @@
  if(media.addEventListener)media.addEventListener('change',apply);
  else if(media.addListener)media.addListener(apply);
  apply();
+ const guide={
+  en:{title:'Help',close:'Close',map:'Tap a mountain on the map or choose one in Explore.',profile:'Tap Start on the mountain card. You can check its height, photo and route information first.',plan:'Choose a starting point on the map or use your GPS. The planner will try to calculate the outward and return routes.'},
+  ckb:{title:'یارمەتی',close:'داخستن',map:'دەست لە چیایەک لەسەر نەخشە بدە یان لە بەشی گەڕان چیایەک هەڵبژێرە.',profile:'لە کارتی چیا دەست لە دەستپێکردن بدە. دەتوانیت سەرەتا بەرزی، وێنە و زانیاریی ڕێگا ببینیت.',plan:'خاڵی دەستپێک لەسەر نەخشە هەڵبژێرە یان GPS بەکاربهێنە. پلاندانەر هەوڵ دەدات ڕێگای چوون و گەڕانەوە هەژمار بکات.'},
+  ku:{title:'Alîkarî',close:'Bigire',map:'Li çiyayekî li ser nexşeyê bitikîne an ji beşa keşifê yekî hilbijêre.',profile:'Li qerta çiya li Destpêkê bitikîne. Tu dikarî pêşî bilindahî, wêne û agahiyên rê bibînî.',plan:'Xala destpêkê li ser nexşeyê hilbijêre an GPS bikar bîne. Plansaz dê hewl bide rêya çûn û vegerê hesab bike.'}
+ };
+ const help=document.getElementById('mapHelp');
+ const dialog=document.getElementById('mapHelpDialog');
+ const language=document.getElementById('language');
+ function renderHelp(){
+  const words=guide[language.value]||guide.en;
+  const panel=document.body.dataset.mapPanel;
+  help.textContent=words.title;
+  document.getElementById('mapHelpTitle').textContent=words.title;
+  document.getElementById('mapHelpClose').textContent=words.close;
+  document.getElementById('mapHelpText').textContent=panel==='profile'?words.profile:panel==='planPanel'?words.plan:words.map;
+ }
+ help.onclick=()=>{renderHelp();dialog.showModal();};
+ language.addEventListener('change',renderHelp);
+ renderHelp();
  const status=document.getElementById('shellStatus');
  if(!window.isSecureContext||!('serviceWorker' in navigator)){
  status.textContent='Offline app shell unavailable on this connection. Maps are not downloaded.';return;

@@ -10,7 +10,7 @@ from admin import router as admin_router
 from account import router as account_router
 from customer import router as customer_router
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 ROOT = Path(__file__).resolve().parent
@@ -56,6 +56,24 @@ def favicon():
     return asset("favicon.svg")
 
 # V50 Outdoor UI — fixed routes, no arbitrary file access.
+@app.get("/outdoor.webmanifest")
+def outdoor_manifest():
+    return JSONResponse(
+        {
+            "id": "/outdoor.html",
+            "name": "KURDWAY",
+            "short_name": "KURDWAY",
+            "start_url": "/outdoor.html",
+            "scope": "/",
+            "display": "standalone",
+            "theme_color": "#183d2d",
+            "background_color": "#f4f6ef",
+            "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}],
+        },
+        media_type="application/manifest+json",
+    )
+
+
 @app.get("/outdoor.html")
 def outdoor_home():
     path = ROOT / "outdoor.html"

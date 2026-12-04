@@ -95,9 +95,10 @@ el('calculateRoute').onclick=async()=>{
  if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Route request failed');
  if(data.geometry?.type!=='MultiLineString'||!Array.isArray(data.geometry.coordinates)||!Number.isFinite(data.distance_m)||!Number.isFinite(data.duration_s))throw Error('Invalid route response');
  route=data;refresh();
- msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated'+(el('routeActivity').value==='running'?' (walking pace)':'')+(Number.isFinite(data.ascent_m)?' · ↑ '+data.ascent_m+' m':'')+(data.endpoint_offsets_m?.end>10?' · Mapped path ends '+data.endpoint_offsets_m.end+' m before/away from destination':'')+' · '+data.source+' · Unverified route. Check access and hazards. Follow map only; no turn-by-turn guidance.');
+ msg((el('planPanel').classList.contains('mountain-plan')?'Up to summit (solid purple): ':'')+(data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated'+(el('routeActivity').value==='running'?' (walking pace)':'')+(Number.isFinite(data.ascent_m)?' · ↑ '+data.ascent_m+' m':'')+(data.endpoint_offsets_m?.end>10?' · Mapped path ends '+data.endpoint_offsets_m.end+' m before/away from destination':'')+' · '+data.source+' · Unverified route. Check access and hazards. Follow map only; no turn-by-turn guidance.');
  for(const step of data.instructions||[]){const li=document.createElement('li');li.textContent=step.instruction+' · '+step.distance_m+' m';el('routeInstructions').append(li);}
  if(ready){const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});}
+ if(el('planPanel').classList.contains('mountain-plan'))el('calculateReturn').click();
  }catch(e){if(gen===revision){msg(e.name==='AbortError'?'Route calculation timed out.':e.message);el('buildEndpoints').hidden=!endpointMode;}}
  finally{clearTimeout(timer);if(gen===revision){request=null;refresh();}}
 };
@@ -120,7 +121,7 @@ el('calculateReturn').onclick=async()=>{
   if(returnRequest!==ctrl)return;
   if(!response.ok||result.geometry?.type!=='MultiLineString'||!Array.isArray(result.geometry.coordinates)||!Number.isFinite(result.distance_m)||!Number.isFinite(result.duration_s))throw Error('Return route unavailable.');
   returnRoute=result;
-  status.textContent='Return: '+(result.distance_m/1000).toFixed(2)+' km · '+Math.round(result.duration_s/60)+' min estimated · Unverified. Check access and hazards.';
+  status.textContent='Return (dashed green): '+(result.distance_m/1000).toFixed(2)+' km · '+Math.round(result.duration_s/60)+' min estimated · Unverified. Check access and hazards.';
  }catch(error){
   if(returnRequest===ctrl)status.textContent=error.name==='AbortError'?'Return calculation timed out.':'Return route unavailable.';
  }finally{

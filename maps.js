@@ -299,6 +299,11 @@ function showProfile(f){
   start.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:plan-mountain',{detail:{lat,lon,title:h.textContent}}));
   panel.append(start);
  }
+ const elevation=document.createElement('p');
+ elevation.className='mountain-elevation';
+ elevation.textContent=p.ele?'Summit elevation · '+String(p.ele).replace(/\s*m$/i,'')+' m':'Summit elevation unavailable';
+ panel.append(elevation);
+ mountainPhoto(panel,p);
  const endpoints=document.createElement('dl');
  for(const [label,value] of [
   ['Start point',halgurd?'Choman · approach reference':'Choose in planner · no verified trailhead'],
@@ -310,7 +315,6 @@ function showProfile(f){
   endpoints.append(term,detail);
  }
  panel.append(endpoints);
- mountainPhoto(panel,p);
  for(const [label,value] of [['Elevation (OSM)',p.ele?String(p.ele).replace(/\\s*m$/i,'')+' m':'Not documented'],['Sorani',p['name:ckb']||'Not recorded'],['Kurmanji',p['name:ku']||'Not recorded'],['Verification','Not field verified']]){
  if(value==='Not recorded')continue;const line=document.createElement('p');line.textContent=label+': '+value;panel.append(line);
  }

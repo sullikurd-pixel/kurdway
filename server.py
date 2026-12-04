@@ -83,7 +83,7 @@ def outdoor_home():
 
 @app.get("/outdoor-photo/{region}")
 def outdoor_photo(region: str):
-    names = {"iq": "basur.jpg", "ir": "rojhilat.jpg", "sy": "rojava.jpg"}
+    names = {"iq": "basur.jpg", "ir": "rojhilat.jpg", "tr": "bakur.jpg", "sy": "rojava.jpg"}
     name = names.get(region)
     if not name:
         raise HTTPException(status_code=404)

@@ -88,7 +88,7 @@ function showOutdoorFeature(f,kind){
  const match=features.find(x=>x.geometry?.type==='Point'&&Math.abs(x.geometry.coordinates[0]-c[0])<0.00015&&Math.abs(x.geometry.coordinates[1]-c[1])<0.00015&&[p.name,p['name:en']].filter(Boolean).some(n=>Object.values(x.properties).includes(n)));
  if(match){openPanel('explorePanel');showProfile(match);return;}
  const properties={...p,ele:p.ele??p.elevation??p.height};
- openPanel('explorePanel');showProfile({...f,properties});return;
+ showProfile({geometry:f.geometry,properties});return;
  }
  const p=f.properties||{},panel=by('profile');
  panel.replaceChildren();

@@ -338,7 +338,10 @@ function planMountain(target,title){
  el('routeOriginMap').disabled=!ready;
  refresh();
 }
-window.addEventListener('kurdway:plan-mountain',e=>planMountain(e.detail,e.detail?.title));
+window.addEventListener('kurdway:plan-mountain',e=>{
+ planMountain(e.detail,e.detail?.title);
+ if(destination===e.detail&&gpsAllowed())el('routeOriginGPS').click();
+});
 window.addEventListener('kurdway:map-ready',()=>{el('routeOriginMap').disabled=false;},{once:true});
 
 const params=new URLSearchParams(location.search);

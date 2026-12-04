@@ -304,6 +304,61 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!=
 restoreRecovery();setInterval(updateTrip,1000);updateTrip();
 const status=t=>by('status').textContent=t;
 function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||p.name_en||p['name:ckb']||p['name:ku']||'Unnamed peak';}
+const publishedMountainRoutes=fetch('/mountain-routes.json')
+ .then(response=>response.ok?response.json():{})
+ .catch(()=>({}));
+let mountainSelection=0;
+function showPublishedMountainRoute(legs){
+ if(!ready)return;
+ const data={type:'FeatureCollection',features:[]};
+ if(legs){
+  for(const [leg,coordinates] of [['up',legs.up],['return',legs.return]]){
+   data.features.push({type:'Feature',properties:{leg},geometry:{type:'LineString',coordinates}});
+  }
+  for(const [label,coordinates] of [['Start',legs.up[0]],['Summit',legs.up.at(-1)],['Finish',legs.return.at(-1)]]){
+   data.features.push({type:'Feature',properties:{label},geometry:{type:'Point',coordinates}});
+  }
+ }
+ if(!map.getSource('kw-published-hike')){
+  map.addSource('kw-published-hike',{type:'geojson',data});
+  for(const [leg,color] of [['up','#8627c9'],['return','#17665b']]){
+   map.addLayer({id:'kw-published-'+leg,type:'line',source:'kw-published-hike',filter:['==',['get','leg'],leg],
+    paint:{'line-color':color,'line-width':5,...(leg==='return'?{'line-dasharray':[2,2]}:{})}});
+  }
+  map.addLayer({id:'kw-published-points',type:'symbol',source:'kw-published-hike',filter:['has','label'],
+   layout:{'text-field':['get','label'],'text-size':13,'text-allow-overlap':true},paint:{'text-color':'#183d2d','text-halo-color':'white','text-halo-width':2}});
+ }else map.getSource('kw-published-hike').setData(data);
+ if(legs){
+  const bounds=new maplibregl.LngLatBounds();
+  for(const point of [...legs.up,...legs.return])bounds.extend(point);
+  map.fitBounds(bounds,{padding:70,maxZoom:15});
+ }
+}
+function attachPublishedMountainRoute(f,start,status){
+ const selection=++mountainSelection;
+ showPublishedMountainRoute(null);
+ const osmId=String(f.properties.osm_id||'');
+ if(!/^\d+$/.test(osmId)||!start)return;
+ publishedMountainRoutes.then(catalogue=>{
+  if(selection!==mountainSelection||!start.isConnected||by('profile').hidden)return;
+  const entry=catalogue[osmId];
+  const valid=leg=>Array.isArray(leg)&&leg.length>=2&&leg.every(c=>Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90);
+  if(!entry||!valid(entry.up)||!valid(entry.return))return;
+  showPublishedMountainRoute(entry);
+  const coords=point=>point.slice().reverse().map(n=>n.toFixed(5)).join(', ');
+  const endpoints=by('profile').querySelectorAll('dd');
+  endpoints[0].textContent=coords(entry.up[0]);
+  endpoints[1].textContent=coords(entry.up.at(-1));
+  endpoints[2].textContent=coords(entry.return.at(-1));
+  status.textContent='Published hike · purple ascent · dashed green return';
+  start.onclick=()=>{
+   if(!gpsAllowed()){status.textContent='Enable location access to start from your position.';return;}
+   if(tripEnd!==null){status.textContent='Finish or clear your previous recording first.';return;}
+   if(tripStart===null)startGPS();else if(gpsWatch===null)resumeGPS();
+   openPanel('gpsPanel');
+  };
+ });
+}
 function showProfile(f){
  selectPlace(f,name(f));
  const p=f.properties, panel=by('profile');
@@ -314,13 +369,14 @@ function showProfile(f){
  const h=document.createElement('h2');h.textContent=name(f);panel.append(close,h);
  const [lon,lat]=f.geometry.coordinates;
  const halgurd=p.region==='iq'&&String(p.osm_id)==='2486439408';
+ let start=null;
  if(halgurd){
   const approach=document.createElement('a');
   approach.href='https://www.zagrosmountaintrail.org/stage13-choman-to-halgurd-base';
   approach.textContent='Start · Choman approach information';
   panel.append(approach);
  }else{
-  const start=document.createElement('button');
+  start=document.createElement('button');
   start.type='button';
   start.className='mountain-start';
   start.textContent='Start';
@@ -343,6 +399,11 @@ function showProfile(f){
   endpoints.append(term,detail);
  }
  panel.append(endpoints);
+ const routeAvailability=document.createElement('p');
+ routeAvailability.textContent='No published ascent and return for this summit.';
+ panel.append(routeAvailability);
+ openPanel('profile');
+ attachPublishedMountainRoute(f,start,routeAvailability);
  for(const [label,value] of [['Elevation (OSM)',p.ele?String(p.ele).replace(/\\s*m$/i,'')+' m':'Not documented'],['Sorani',p['name:ckb']||'Not recorded'],['Kurmanji',p['name:ku']||'Not recorded'],['Verification','Not field verified']]){
  if(value==='Not recorded')continue;const line=document.createElement('p');line.textContent=label+': '+value;panel.append(line);
  }

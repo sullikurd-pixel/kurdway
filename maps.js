@@ -98,6 +98,16 @@ function showOutdoorFeature(f,kind){
  }
  addFavoriteAction(panel,f);addPlanAction(panel,f);selectPlace(f,title.textContent);openPanel('profile');panel.scrollTop=0;
 }
+function openMountainAt(e){
+ if(!ready||map.getCanvas().style.cursor==='crosshair')return;
+ const {x,y}=e.point;
+ const hits=map.queryRenderedFeatures([[x-18,y-18],[x+18,y+18]]);
+ const mountain=hits.find(f=>f.geometry?.type==='Point'&&(
+  f.sourceLayer==='mountain_peak'||f.layer?.['source-layer']==='mountain_peak'||
+  ['peak-labels','peak-dots','peak-fallback'].includes(f.layer?.id)
+ ));
+ if(mountain)showOutdoorFeature(mountain,'Mountain');
+}
 function addOutdoorDetails(){
  const style=map.getStyle();
  const source=style.layers.find(l=>l['source-layer']==='transportation'&&style.sources[l.source]?.type==='vector')?.source;
@@ -122,16 +132,6 @@ function addOutdoorDetails(){
  if(!font)return;
  const labels=(id,layer,minzoom,filter,field,placement='point')=>add({id,type:'symbol','source-layer':layer,minzoom,filter,layout:{'symbol-placement':placement,'text-font':font,'text-field':field,'text-size':['interpolate',['linear'],['zoom'],8,11,16,14],'text-padding':2},paint:{'text-color':'#493624','text-halo-color':'#fff','text-halo-width':1.5}});
  labels('kw-source-peak-names','mountain_peak',7,['!=',named,''],['concat',named,['case',['has','ele'],['concat',' · ',['to-string',['get','ele']],' m'],'']]);
- // Treat a summit label and its nearby icon as one touch target.
- map.on('click',e=>{
-  if(map.getCanvas().style.cursor==='crosshair')return;
-  const layers=['kw-source-peak-names','kw-source-peaks','peak-labels','peak-dots'].filter(id=>map.getLayer(id));
-  if(!layers.length)return;
-  const {x,y}=e.point;
-  const hit=map.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]],{layers})
-   .find(feature=>feature.geometry?.type==='Point');
-  if(hit)showOutdoorFeature(hit,'Mountain');
- });
 
  labels('kw-path-names','transportation_name',11,['all',['in',['get','class'],['literal',['path','track']]],['!=',named,'']],named,'line');
  labels('kw-heritage-names','poi',10,['all',heritageFilter,['!=',named,'']],named);
@@ -275,7 +275,7 @@ window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)paus
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!==null)pauseGPS();});
 restoreRecovery();setInterval(updateTrip,1000);updateTrip();
 const status=t=>by('status').textContent=t;
-function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||p['name:ckb']||p['name:ku']||'Unnamed peak';}
+function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||p.name_en||p['name:ckb']||p['name:ku']||'Unnamed peak';}
 function showProfile(f){
  selectPlace(f,name(f));
  const p=f.properties, panel=by('profile');
@@ -394,7 +394,7 @@ function language(){const l=by('language').value;document.documentElement.lang=l
 try{const l=localStorage.getItem('kurdway-language');if(words[l])by('language').value=l;}catch(e){}
 by('language').onchange=language;by('search').oninput=()=>{openPanel('explorePanel');render();};by('region').onchange=render;
 for(const id of ['terrain','reset','relief'])by(id).disabled=true;
-try{if(window.maplibregl){try{maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',false).catch(e=>status('RTL text plugin failed: '+e.message));}catch(e){status('RTL text plugin unavailable: '+e.message);}map=new maplibregl.Map({container:'mountainmap',style:'https://tiles.openfreemap.org/styles/liberty',center:[43.5,36.4],zoom:6,maxPitch:70});fitMap();map.addControl(new maplibregl.NavigationControl());map.addControl(new maplibregl.ScaleControl());map.on('error',e=>{if(topoActive&&(e.sourceId==='kw-contours'||String(e.error?.message||'').includes('dem-contour'))){topoFailure();return;}const message=e.error?.message||'Unknown map resource error';console.error('KURDWAY map:',message);status('Map error: '+message);});map.on('load',()=>{try{map.addSource('elevation',{type:'raster-dem',tiles:['https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:15,attribution:'Elevation: AWS Terrain Tiles / Mapzen'});map.addLayer({id:'kw-hillshade',type:'hillshade',source:'elevation',layout:{visibility:'none'},paint:{'hillshade-exaggeration':0.45}} ,map.getStyle().layers.find(l=>l.type==='symbol')?.id);map.addSource('peaks',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterMaxZoom:7,clusterRadius:30});
+try{if(window.maplibregl){try{maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',false).catch(e=>status('RTL text plugin failed: '+e.message));}catch(e){status('RTL text plugin unavailable: '+e.message);}map=new maplibregl.Map({container:'mountainmap',style:'https://tiles.openfreemap.org/styles/liberty',center:[43.5,36.4],zoom:6,maxPitch:70});fitMap();map.addControl(new maplibregl.NavigationControl());map.addControl(new maplibregl.ScaleControl());map.on('click',openMountainAt);map.on('error',e=>{if(topoActive&&(e.sourceId==='kw-contours'||String(e.error?.message||'').includes('dem-contour'))){topoFailure();return;}const message=e.error?.message||'Unknown map resource error';console.error('KURDWAY map:',message);status('Map error: '+message);});map.on('load',()=>{try{map.addSource('elevation',{type:'raster-dem',tiles:['https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:15,attribution:'Elevation: AWS Terrain Tiles / Mapzen'});map.addLayer({id:'kw-hillshade',type:'hillshade',source:'elevation',layout:{visibility:'none'},paint:{'hillshade-exaggeration':0.45}} ,map.getStyle().layers.find(l=>l.type==='symbol')?.id);map.addSource('peaks',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterMaxZoom:7,clusterRadius:30});
  const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32;const ctx=canvas.getContext('2d');ctx.beginPath();ctx.moveTo(16,3);ctx.lineTo(30,28);ctx.lineTo(2,28);ctx.closePath();ctx.fillStyle='#b96825';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(16,8);ctx.lineTo(21,17);ctx.lineTo(16,14);ctx.lineTo(11,17);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();map.addImage('kw-mountain',ctx.getImageData(0,0,32,32),{pixelRatio:1});
  map.addLayer({id:'peak-clusters',type:'circle',source:'peaks',filter:['has','point_count'],paint:{'circle-color':'#22533e','circle-radius':['step',['get','point_count'],17,50,23,200,29],'circle-stroke-color':'#fff','circle-stroke-width':2}});
  map.addLayer({id:'cluster-count',type:'symbol',source:'peaks',filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':12},paint:{'text-color':'#fff'}});

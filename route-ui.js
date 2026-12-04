@@ -3,7 +3,7 @@
 const el=id=>document.getElementById(id);
 let returnRoute=null,returnRequest=null;
 let points=[],route=null,markers=[],picking=false,request=null,revision=0,destination=null,originGeneration=0;
-const msg=s=>el('routeStatus').textContent=s;
+const msg=s=>{el('routeStatus').textContent=s;el('mountainRouteStatus').textContent=s;};
 const empty=()=>({type:'FeatureCollection',features:[]});
 function draw(){
  if(!ready||!map)return;
@@ -55,9 +55,10 @@ window.addEventListener('kurdway:navigate-place',e=>{
  const c=Array.isArray(e.detail)?e.detail:e.detail?.coordinates;
  if(!Array.isArray(c)||c.length!==2||!validPoint({lon:c[0],lat:c[1]})||picking)return;
  if(!startEndpointMode())return;
+ el('planPanel').classList.remove('mountain-plan');
  endpointGeneration++;invalidate();destination=null;selectedPlan=null;
  if(e.detail?.kind==='Mountain')el('routeActivity').value='hiking';
- openPanel(null);
+ openPanel('planPanel');
  endpointSet('To',{lon:c[0],lat:c[1]},e.detail?.title);
  if(!endpointDraft.From){if(gpsAllowed())el('gpsFrom').click();else endpointMsg('Choose a start location or select it on the map.');}
 });
@@ -157,7 +158,7 @@ el('savePlan').onclick=()=>{
 el('loadPlan').onclick=()=>{
  try{const p=readPlans().find(p=>p.id===el('savedPlans').value);if(!p){notice('Choose a saved plan.');return;}resetEndpoints();invalidate();destination=null;selectedPlan=p.id;points=p.points.map(x=>({lat:x.lat,lon:x.lon}));el('planName').value=p.name;el('planDate').value=p.date;refresh();if(ready){const bounds=new maplibregl.LngLatBounds();points.forEach(x=>bounds.extend([x.lon,x.lat]));map.fitBounds(bounds,{padding:70,maxZoom:15});}notice('Saved waypoints opened. Calculate route when routing is available.');}catch(e){notice('Unable to open saved plan.');}
 };
-el('newPlan').onclick=()=>{if(points.length&&!confirm('Start a new plan? Unsaved edits will be discarded.'))return;resetEndpoints();invalidate();destination=null;points=[];selectedPlan=null;el('planName').value='';el('planDate').value='';listPlans();refresh();notice('New trip plan.');};
+el('newPlan').onclick=()=>{el('planPanel').classList.remove('mountain-plan');if(points.length&&!confirm('Start a new plan? Unsaved edits will be discarded.'))return;resetEndpoints();invalidate();destination=null;points=[];selectedPlan=null;el('planName').value='';el('planDate').value='';listPlans();refresh();notice('New trip plan.');};
 el('deletePlan').onclick=()=>{const id=el('savedPlans').value;if(!id||!confirm('Delete this saved plan from this browser?'))return;try{localStorage.setItem(planKey,JSON.stringify(readPlans().filter(p=>p.id!==id)));if(selectedPlan===id)selectedPlan=null;listPlans();notice('Saved plan deleted.');}catch(e){notice('Unable to delete plan.');}};
 listPlans();
 
@@ -324,6 +325,7 @@ el('importGPX').onchange=async()=>{
 };
 function planMountain(target,title){
  if(!validPoint(target)||picking)return;
+ el('planPanel').classList.add('mountain-plan');
  resetEndpoints();
  invalidate();
  points=[];

@@ -115,3 +115,20 @@ html[data-theme=dark] .primary-action{background:#326e4e;color:#fff}
 @media(max-width:700px){#simpleDirections{top:calc(max(12px,env(safe-area-inset-top)) + 54px);max-height:45dvh}#planPanel{right:12px;max-height:38dvh}#explorePanel,#explorePanel:has(#profile:not([hidden])){max-height:34dvh} .maplibregl-ctrl-top-right{top:auto;bottom:160px}.app-nav{gap:1px}.app-nav button,.app-nav a{min-width:0;font-size:11px}}
 
 #voiceSettings{margin-top:7px;border-top:1px solid #879e902f;padding-top:7px;font-size:13px}#voiceSettings summary{cursor:pointer;min-height:32px}#voiceSettings select{width:100%;margin:4px 0}#voiceSettings input[type=checkbox]{min-height:0;width:18px;height:18px;vertical-align:middle}#voiceSettings button{min-height:44px;width:100%;margin-top:5px}
+
+#profile{position:absolute;inset:auto auto 100px 12px;z-index:8;width:min(380px,calc(100% - 24px));max-height:calc(100dvh - 185px);overflow:auto;overscroll-behavior:contain;padding:18px;border:1px solid #c5d3c7;border-radius:20px;background:#fff;color:#183d2d;box-shadow:0 6px 24px #163d2d30}
+#profile[hidden]{display:none}
+#profile h2{padding-inline-end:48px;overflow-wrap:anywhere}
+#profile .close-mountain{position:absolute;top:8px;inset-inline-end:8px;min-width:44px;min-height:44px}
+#profile .mountain-start{display:block;width:100%;margin:12px 0;min-height:48px;background:#183d2d;color:white;font-weight:700}
+#profile dl{margin:12px 0}#profile dt{font-weight:700}#profile dd{margin:0 0 8px;overflow-wrap:anywhere}
+#simpleDirections{display:none}
+body[data-map-panel="planPanel"] #simpleDirections{display:block}
+body[data-map-panel="planPanel"]:has(.mountain-plan) #simpleDirections{display:none}
+#mountainRouteStatus{display:none}
+.mountain-plan #mountainRouteStatus:not(:empty){display:block}
+.mountain-plan :is(label,input,select,#planNotice,#pickWaypoint,#waypoints,#undoWaypoint,#calculateRoute,#exportRoute,#savePlan,#loadPlan,#deletePlan){display:none}
+.mountain-plan > p:not([id]){display:none}
+.mountain-plan .toolbar:has(#savePlan),.mountain-plan .toolbar:has(#loadPlan){display:none}
+.mountain-plan #calculateReturn:disabled{display:none}
+@media(max-width:700px){#profile{max-height:54dvh;bottom:calc(88px + env(safe-area-inset-bottom))}}

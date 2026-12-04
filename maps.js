@@ -267,8 +267,33 @@ function showProfile(f){
  selectPlace(f,name(f));
  const p=f.properties, panel=by('profile');
  panel.replaceChildren();
- const h=document.createElement('h2');h.textContent=name(f);panel.append(h);mountainPhoto(panel,p);
- for(const [label,value] of [['Elevation (OSM)',p.ele?String(p.ele).replace(/\\s*m$/i,'')+' m':'Not documented'],['Sorani',p['name:ckb']||'Not recorded'],['Kurmanji',p['name:ku']||'Not recorded'],['Coordinates',f.geometry.coordinates.slice().reverse().map(n=>Number(n).toFixed(5)).join(', ')],['Verification','Not field verified']]){
+ const h=document.createElement('h2');h.textContent=name(f);panel.append(h);
+ const [lon,lat]=f.geometry.coordinates;
+ const halgurd=p.region==='iq'&&String(p.osm_id)==='2486439408';
+ if(halgurd){
+  const approach=document.createElement('a');
+  approach.href='https://www.zagrosmountaintrail.org/stage13-choman-to-halgurd-base';
+  approach.textContent='Start · Choman approach information';
+  panel.append(approach);
+ }else{
+  const start=document.createElement('button');
+  start.type='button';
+  start.textContent='Start';
+  start.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:plan-mountain',{detail:{lat,lon,title:h.textContent}}));
+  panel.append(start);
+ }
+ const endpoints=document.createElement('dl');
+ for(const [label,value] of [
+  ['Start point',halgurd?'Choman · approach reference':'Choose in planner · no verified trailhead'],
+  ['Stop point',lat.toFixed(5)+', '+lon.toFixed(5)+' · mapped summit'],
+  ['Return stop','Planned start point · no verified return route']
+ ]){
+  const term=document.createElement('dt');term.textContent=label;
+  const detail=document.createElement('dd');detail.textContent=value;
+  endpoints.append(term,detail);
+ }
+ panel.append(endpoints);
+ for(const [label,value] of [['Elevation (OSM)',p.ele?String(p.ele).replace(/\\s*m$/i,'')+' m':'Not documented'],['Sorani',p['name:ckb']||'Not recorded'],['Kurmanji',p['name:ku']||'Not recorded'],['Verification','Not field verified']]){
  if(value==='Not recorded')continue;const line=document.createElement('p');line.textContent=label+': '+value;panel.append(line);
  }
  if(/^\d+$/.test(p.osm_id||'')){const a=document.createElement('a');a.href='https://www.openstreetmap.org/node/'+p.osm_id;a.textContent='OpenStreetMap source';a.target='_blank';a.rel='noopener noreferrer';panel.append(a);}
@@ -276,6 +301,7 @@ function showProfile(f){
  const weatherButton=document.createElement('button');weatherButton.textContent='Mountain forecast';
  const weatherResult=document.createElement('div');weatherResult.setAttribute('role','status');
  panel.append(weatherButton,weatherResult);
+ mountainPhoto(panel,p);
  weatherButton.onclick=async()=>{
  weatherButton.disabled=true;weatherResult.textContent='Loading forecast…';
  try{

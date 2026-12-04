@@ -322,17 +322,25 @@ el('importGPX').onchange=async()=>{
  if(ready){const bounds=new maplibregl.LngLatBounds();for(const line of data.geometry.coordinates)for(const p of line)bounds.extend(p);map.fitBounds(bounds,{padding:70,maxZoom:16});}
  }catch(e){if(gen===revision)msg(e.message);}
 };
+function planMountain(target,title){
+ if(!validPoint(target)||picking)return;
+ resetEndpoints();
+ invalidate();
+ points=[];
+ selectedPlan=null;
+ destination=target;
+ el('routeActivity').value='hiking';
+ openPanel('planPanel');
+ msg('Choose a start point for '+(title||'your hike').slice(0,100)+'.');
+ el('routeOriginMap').disabled=!ready;
+ refresh();
+}
+window.addEventListener('kurdway:plan-mountain',e=>planMountain(e.detail,e.detail?.title));
+window.addEventListener('kurdway:map-ready',()=>{el('routeOriginMap').disabled=false;},{once:true});
+
 const params=new URLSearchParams(location.search);
 if(params.get('intent')==='plan'&&params.get('lat')?.trim()&&params.get('lon')?.trim()){
- const target={lat:Number(params.get('lat')),lon:Number(params.get('lon'))};
- if(validPoint(target)){
-  destination=target;
-  el('routeActivity').value='hiking';
-  openPanel('planPanel');
-  msg('Choose a start point for '+(params.get('q')||'your hike').slice(0,100)+'.');
-  el('routeOriginMap').disabled=!ready;
-  window.addEventListener('kurdway:map-ready',()=>{el('routeOriginMap').disabled=false;},{once:true});
- }
+ planMountain({lat:Number(params.get('lat')),lon:Number(params.get('lon'))},params.get('q'));
 }
 refresh();
 })();

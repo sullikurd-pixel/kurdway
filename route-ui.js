@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
 const el=id=>document.getElementById(id);
+let returnRoute=null,returnRequest=null;
 let points=[],route=null,markers=[],picking=false,request=null,revision=0,destination=null,originGeneration=0;
 const msg=s=>el('routeStatus').textContent=s;
 const empty=()=>({type:'FeatureCollection',features:[]});
@@ -11,6 +12,11 @@ function draw(){
   map.addLayer({id:'kw-planned-route-outline',type:'line',source:'kw-planned-route',paint:{'line-color':'#fff','line-width':9}});
   map.addLayer({id:'kw-planned-route-line',type:'line',source:'kw-planned-route',paint:{'line-color':'#8627c9','line-width':5,'line-opacity':0.9}});
  }
+ if(!map.getSource('kw-return-route')){
+  map.addSource('kw-return-route',{type:'geojson',data:empty()});
+  map.addLayer({id:'kw-return-route-line',type:'line',source:'kw-return-route',paint:{'line-color':'#17665b','line-width':4,'line-dasharray':[2,2]}});
+ }
+ map.getSource('kw-return-route').setData(returnRoute?{type:'Feature',properties:{},geometry:returnRoute.geometry}:empty());
  map.getSource('kw-planned-route').setData(route?{type:'Feature',properties:{},geometry:route.geometry}:empty());
  for(const marker of markers)marker.remove();markers=[];
  points.forEach((p,i)=>{
@@ -31,11 +37,16 @@ function refresh(){
  el('waypoints').replaceChildren();
  points.forEach((p,i)=>{const li=document.createElement('li');li.textContent=(i===0?'Start':i===points.length-1?'Destination':'Via')+' · '+p.lat.toFixed(5)+', '+p.lon.toFixed(5);for(const [label,action,disabled] of [['↑',()=>{[points[i-1],points[i]]=[points[i],points[i-1]];},i===0],['↓',()=>{[points[i+1],points[i]]=[points[i],points[i+1]];},i===points.length-1],['Remove',()=>points.splice(i,1),false]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.setAttribute('aria-label',label+' waypoint '+(i+1));b.onclick=()=>{resetEndpoints();invalidate();action();refresh();if(points.length>=2)el('calculateRoute').click();};li.append(b);}el('waypoints').append(li);});
  el('calculateRoute').disabled=points.length<2||!!request;
+ el('calculateReturn').disabled=!route||points.length<2||!!returnRequest;
  el('undoWaypoint').disabled=!points.length;
  el('exportRoute').disabled=!route;
  draw();
 }
 function invalidate(){
+ returnRequest?.abort();
+ returnRequest=null;
+ returnRoute=null;
+ el('returnStatus').textContent='';
  stopVoiceTrip();
  originGeneration++;
  revision++;if(request)request.abort();request=null;route=null;el('routeInstructions').replaceChildren();el('routeElevation').replaceChildren();el('routeElevation').hidden=true;
@@ -85,9 +96,36 @@ el('calculateRoute').onclick=async()=>{
  route=data;refresh();
  msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated'+(el('routeActivity').value==='running'?' (walking pace)':'')+(Number.isFinite(data.ascent_m)?' · ↑ '+data.ascent_m+' m':'')+(data.endpoint_offsets_m?.end>10?' · Mapped path ends '+data.endpoint_offsets_m.end+' m before/away from destination':'')+' · '+data.source+' · Unverified route. Check access and hazards. Follow map only; no turn-by-turn guidance.');
  for(const step of data.instructions||[]){const li=document.createElement('li');li.textContent=step.instruction+' · '+step.distance_m+' m';el('routeInstructions').append(li);}
- const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});
+ if(ready){const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});}
  }catch(e){if(gen===revision){msg(e.name==='AbortError'?'Route calculation timed out.':e.message);el('buildEndpoints').hidden=!endpointMode;}}
  finally{clearTimeout(timer);if(gen===revision){request=null;refresh();}}
+};
+el('calculateReturn').onclick=async()=>{
+ if(!route||points.length<2||returnRequest)return;
+ const ctrl=new AbortController();
+ returnRequest=ctrl;
+ returnRoute=null;
+ refresh();
+ const status=el('returnStatus');
+ status.textContent='Calculating return…';
+ const timer=setTimeout(()=>ctrl.abort(),30000);
+ try{
+  const response=await fetch('/api/routes/plan',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({points:[points.at(-1),points[0]],activity:el('routeActivity').value}),
+   signal:ctrl.signal,credentials:'omit',cache:'no-store'
+  });
+  const result=await response.json();
+  if(returnRequest!==ctrl)return;
+  if(!response.ok||result.geometry?.type!=='MultiLineString'||!Array.isArray(result.geometry.coordinates)||!Number.isFinite(result.distance_m)||!Number.isFinite(result.duration_s))throw Error('Return route unavailable.');
+  returnRoute=result;
+  status.textContent='Return: '+(result.distance_m/1000).toFixed(2)+' km · '+Math.round(result.duration_s/60)+' min estimated · Unverified. Check access and hazards.';
+ }catch(error){
+  if(returnRequest===ctrl)status.textContent=error.name==='AbortError'?'Return calculation timed out.':'Return route unavailable.';
+ }finally{
+  clearTimeout(timer);
+  if(returnRequest===ctrl){returnRequest=null;refresh();}
+ }
 };
 el('exportRoute').onclick=()=>{
  if(!route)return;
@@ -284,5 +322,17 @@ el('importGPX').onchange=async()=>{
  if(ready){const bounds=new maplibregl.LngLatBounds();for(const line of data.geometry.coordinates)for(const p of line)bounds.extend(p);map.fitBounds(bounds,{padding:70,maxZoom:16});}
  }catch(e){if(gen===revision)msg(e.message);}
 };
+const params=new URLSearchParams(location.search);
+if(params.get('intent')==='plan'&&params.get('lat')?.trim()&&params.get('lon')?.trim()){
+ const target={lat:Number(params.get('lat')),lon:Number(params.get('lon'))};
+ if(validPoint(target)){
+  destination=target;
+  el('routeActivity').value='hiking';
+  openPanel('planPanel');
+  msg('Choose a start point for '+(params.get('q')||'your hike').slice(0,100)+'.');
+  el('routeOriginMap').disabled=!ready;
+  window.addEventListener('kurdway:map-ready',()=>{el('routeOriginMap').disabled=false;},{once:true});
+ }
+}
 refresh();
 })();

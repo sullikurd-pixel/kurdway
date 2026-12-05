@@ -7,3 +7,8 @@ httpx>=0.28,<1
 # Preferred Starlette TestClient transport; keep httpx for older clients.
 httpx2
 pytest>=8,<10
+
+# Photo library and collector.
+Pillow>=11,<13
+requests>=2.32,<3
+beautifulsoup4>=4.12,<5

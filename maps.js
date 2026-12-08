@@ -311,7 +311,7 @@ function exportGPS(){
  const t=tripClock();const data={type:'FeatureCollection',trip:{active_ms:Math.round(t.active),elapsed_ms:Math.round(t.total),paused_ms:Math.round(t.pause)},features:gpsPoints.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.longitude,p.latitude]},properties:{accuracy:p.accuracy,time:new Date(p.time).toISOString(),segment:p.segment,leg:p.leg}}))};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/geo+json'}));const a=document.createElement('a');a.href=url;a.download='kurdway-private-track.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-by('quickStart').onclick=()=>{if(tripStart===null&&selectedDestination){window.dispatchEvent(new CustomEvent('kurdway:navigate-place',{detail:selectedDestination.slice()}));return;}openPanel('gpsPanel');if(!gpsAllowed()){gpsStatus('Location unavailable in this browser. Check Location Services and website permissions.');return;}if(tripStart===null)startGPS();else if(tripEnd!==null)gpsStatus('Trip finished. Export your track before clearing it to start a new trip.');else if(gpsWatch===null)resumeGPS();};by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
+by('quickStart').onclick=()=>{if(tripStart===null&&selectedDestination){const mountainStart=by('profile')?.querySelector('#kw-smart-start-button');if(mountainStart){if(mountainStart.disabled){openPanel('explorePanel');}else{mountainStart.click();}return;}window.dispatchEvent(new CustomEvent('kurdway:navigate-place',{detail:selectedDestination.slice()}));return;}openPanel('gpsPanel');if(!gpsAllowed()){gpsStatus('Location unavailable in this browser. Check Location Services and website permissions.');return;}if(tripStart===null)startGPS();else if(tripEnd!==null)gpsStatus('Trip finished. Export your track before clearing it to start a new trip.');else if(gpsWatch===null)resumeGPS();};by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
 window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)pauseGPS();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!==null)pauseGPS();});
 restoreRecovery();setInterval(updateTrip,1000);updateTrip();
@@ -408,6 +408,234 @@ function showProfile(f){
  const weatherButton=document.createElement('button');weatherButton.textContent='Mountain forecast';
  const weatherResult=document.createElement('div');weatherResult.setAttribute('role','status');
  loadSmartTrailProfile(f,panel);
+
+ // KURDWAY V11 ACCESS RESET
+ window.dispatchEvent(
+    new Event('kurdway:clear-mountain-access')
+ );
+
+ // KURDWAY V11 TRIP PREVIEW
+ {
+    const empty = {
+        type: 'FeatureCollection',
+        features: []
+    };
+
+    for(const id of [
+        'kw-trail-access',
+        'kw-trail-ascent',
+        'kw-trail-return'
+    ]){
+        map.getSource(id)?.setData(empty);
+    }
+
+    const props = f.properties || {};
+    const region = props.region;
+    const osmId = String(props.osm_id || '');
+
+    if(
+        ['ir','iq','tr','sy'].includes(region)
+        && /^[0-9]+$/.test(osmId)
+        && (
+            props.category === 'mountain'
+            || props.natural === 'peak'
+        )
+    ){
+
+        const section = document.createElement('section');
+        section.id = 'kw-v11-trip';
+        section.setAttribute('role','status');
+
+        const lang = document.getElementById('language')?.value;
+
+        const labels = {
+            en: [
+                'Mountain trip',
+                'Checking routes...',
+                'No reviewed route available',
+                'Ascent',
+                'Return',
+                'Total distance',
+                'Route information unavailable'
+            ],
+            ckb: [
+                'گەشتی شاخەوانی',
+                'پشکنینی ڕێڕەوەکان...',
+                'ڕێڕەوی پشتڕاستکراوە بەردەست نییە',
+                'سەرکەوتن',
+                'گەڕانەوە',
+                'کۆی دووری',
+                'زانیاری بەردەست نییە'
+            ],
+            ku: [
+                'Geşta çiyê',
+                'Rê tên kontrolkirin...',
+                'Rêya pejirandî tune ye',
+                'Hilkişîn',
+                'Vegerrîn',
+                'Dûrahiya giştî',
+                'Agahî tune ne'
+            ]
+        };
+
+        const t = labels[lang] || labels.en;
+
+        const heading = document.createElement('h3');
+        heading.textContent = t[0];
+
+        const status = document.createElement('p');
+        status.textContent = t[1];
+
+        section.append(heading,status);
+        panel.append(section);
+
+        const params = new URLSearchParams({
+            region: region,
+            mountain_osm_id: osmId
+        });
+
+        const validLine = g =>
+            g?.type === 'LineString'
+            && Array.isArray(g.coordinates)
+            && g.coordinates.length >= 2
+            && g.coordinates.every(p =>
+                Array.isArray(p)
+                && Number.isFinite(p[0])
+                && Number.isFinite(p[1])
+                && Math.abs(p[0]) <= 180
+                && Math.abs(p[1]) <= 90
+            );
+
+        fetch('/api/trails/status?' + params,{
+            cache:'no-store',
+            signal:AbortSignal.timeout(15000)
+        })
+        .then(r => {
+            if(!r.ok) throw new Error('Trip API unavailable');
+            return r.json();
+        })
+        .then(data => {
+
+            if(!section.isConnected) return;
+
+            const catalogue = data.mountain_trips;
+
+            const trip = catalogue?.trips?.find(
+                r => r.navigation_allowed === true
+                && validLine(r.ascent)
+                && validLine(r.return)
+                && Number.isFinite(r.ascent_m)
+                && Number.isFinite(r.return_m)
+                && Number.isFinite(r.total_m)
+                && r.ascent_m > 0
+                && r.return_m > 0
+                && r.total_m > 0
+            );
+
+            if(
+                catalogue?.navigation_allowed !== true
+                || !trip
+            ){
+                status.textContent = t[2];
+                return;
+            }
+
+            const ascentSource = map.getSource(
+                'kw-trail-ascent'
+            );
+
+            const returnSource = map.getSource(
+                'kw-trail-return'
+            );
+
+            if(!ascentSource || !returnSource)
+                throw new Error('Map layers unavailable');
+
+            ascentSource.setData({
+                type:'Feature',
+                geometry:trip.ascent,
+                properties:{}
+            });
+
+            returnSource.setData({
+                type:'Feature',
+                geometry:trip.return,
+                properties:{}
+            });
+
+
+            // KURDWAY V11 GPS START
+
+            const startButton = panel.querySelector(
+                '#kw-smart-start-button'
+            );
+
+            const trailhead = trip.trailhead;
+
+            const validTrailhead =
+                Array.isArray(trailhead)
+                && trailhead.length === 2
+                && Number.isFinite(trailhead[0])
+                && Number.isFinite(trailhead[1])
+                && Math.abs(trailhead[0]) <= 180
+                && Math.abs(trailhead[1]) <= 90;
+
+            if(startButton && validTrailhead){
+
+                startButton.disabled = false;
+                startButton.style.opacity = '1';
+
+                const note = startButton.parentElement
+                    .querySelector('[role="status"]');
+
+                const gpsLabels = {
+                    en: 'Start from your current GPS location',
+                    ckb: 'دەستپێکردن لە شوێنی ئێستات',
+                    ku: 'Ji cihê xwe yê niha dest pê bike'
+                };
+
+                if(note)
+                    note.textContent =
+                        gpsLabels[lang] || gpsLabels.en;
+
+                startButton.onclick = () => {
+
+                    if(!section.isConnected
+                       || !startButton.isConnected
+                       || startButton.disabled)
+                        return;
+
+                    window.dispatchEvent(
+                        new CustomEvent(
+                            'kurdway:navigate-place',
+                            {
+                                detail:{
+                                    coordinates:trailhead.slice(),
+                                    title:trip.name + ' · Trailhead',
+                                    kind:'MountainTrailhead'
+                                }
+                            }
+                        )
+                    );
+                };
+            }
+
+            status.textContent =
+                t[3] + ': ' +
+                (trip.ascent_m/1000).toFixed(2) + ' km · ' +
+                t[4] + ': ' +
+                (trip.return_m/1000).toFixed(2) + ' km · ' +
+                t[5] + ': ' +
+                (trip.total_m/1000).toFixed(2) + ' km';
+
+        })
+        .catch(() => {
+            if(section.isConnected)
+                status.textContent = t[6];
+        });
+    }
+ }
+
  // KURDWAY SMART MOUNTAIN V10
  {
     const props = f.properties || {};

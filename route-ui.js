@@ -85,7 +85,35 @@ window.addEventListener(
     initSmartTrailLayers
 );
 
+
+// KURDWAY V11 ACCESS STATE
+let kwAccessTarget = null;
+
+function kwClearAccess(){
+    map.getSource('kw-trail-access')?.setData({
+        type:'FeatureCollection',
+        features:[]
+    });
+}
+
+window.addEventListener(
+    'kurdway:clear-mountain-access',
+    ()=>{
+        if(kwAccessTarget){
+            kwAccessTarget = null;
+            endpointGeneration++;
+            invalidate();
+            resetEndpoints();
+            points = [];
+            refresh();
+        }
+        kwClearAccess();
+    }
+);
+
 function invalidate(){
+ kwClearAccess();
+
  stopVoiceTrip();
  originGeneration++;
  revision++;if(request)request.abort();request=null;route=null;el('routeInstructions').replaceChildren();el('routeElevation').replaceChildren();el('routeElevation').hidden=true;
@@ -107,6 +135,18 @@ window.addEventListener('kurdway:navigate-place',e=>{
  if(!Array.isArray(c)||c.length!==2||!validPoint({lon:c[0],lat:c[1]})||picking)return;
  if(!startEndpointMode())return;
  endpointGeneration++;invalidate();destination=null;selectedPlan=null;
+
+ kwAccessTarget = e.detail?.kind === 'MountainTrailhead'
+    ? c.slice()
+    : null;
+ // KURDWAY FRESH TRAILHEAD GPS
+ if(e.detail?.kind==='MountainTrailhead'){
+    resetEndpoints();
+    endpointMode=true;
+    points=[];
+    el('routeActivity').value='hiking';
+    refresh();
+ }
  if(e.detail?.kind==='Mountain')el('routeActivity').value='hiking';
  openPanel(null);
  endpointSet('To',{lon:c[0],lat:c[1]},e.detail?.title);
@@ -131,7 +171,7 @@ el('pickWaypoint').onclick=()=>{
  document.addEventListener('keydown',key);window.addEventListener('pagehide',cancel,{once:true});map.on('click',choose);
 };
 el('undoWaypoint').onclick=()=>{resetEndpoints();invalidate();destination=null;points.pop();refresh();msg('Waypoint removed.');};
-el('clearRoute').onclick=()=>{resetEndpoints();invalidate();destination=null;points=[];refresh();msg('Route cleared.');};
+el('clearRoute').onclick=()=>{kwAccessTarget=null;resetEndpoints();invalidate();destination=null;points=[];refresh();msg('Route cleared.');};
 el('routeActivity').onchange=()=>{invalidate();refresh();if(points.length>=2)el('calculateRoute').click();else autoEndpoints();};
 el('calculateRoute').onclick=async()=>{
  if(points.length<2||request)return;
@@ -144,14 +184,39 @@ el('calculateRoute').onclick=async()=>{
  if(gen!==revision)return;
  if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Route request failed');
  if(data.geometry?.type!=='MultiLineString'||!Array.isArray(data.geometry.coordinates)||!Number.isFinite(data.distance_m)||!Number.isFinite(data.duration_s))throw Error('Invalid route response');
+
  route=data;refresh();
+
+ // Draw calculated access route separately.
+ if(
+    kwAccessTarget
+    && points.length === 2
+    && distance(
+        [points[1].lon,points[1].lat],
+        kwAccessTarget
+    ) < 1
+ ){
+    const access = map.getSource('kw-trail-access');
+
+    if(access){
+        access.setData({
+            type:'Feature',
+            geometry:data.geometry,
+            properties:{
+                verification:'unverified',
+                role:'trailhead-access'
+            }
+        });
+    }
+ }
+
  msg((data.distance_m/1000).toFixed(2)+' km · '+Math.round(data.duration_s/60)+' min estimated'+(el('routeActivity').value==='running'?' (walking pace)':'')+(Number.isFinite(data.ascent_m)?' · ↑ '+data.ascent_m+' m':'')+(data.endpoint_offsets_m?.end>10?' · Mapped path ends '+data.endpoint_offsets_m.end+' m before/away from destination':'')+' · '+data.source+' · Unverified route. Check access and hazards. Follow map only; no turn-by-turn guidance.');
  for(const step of data.instructions||[]){const li=document.createElement('li');li.textContent=step.instruction+' · '+step.distance_m+' m';el('routeInstructions').append(li);}
  if(ready&&map){const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});}
  }catch(e){if(gen===revision){msg(e.name==='AbortError'?'Route calculation timed out.':e.message);el('buildEndpoints').hidden=!endpointMode;}}
  finally{clearTimeout(timer);if(gen===revision){request=null;refresh();}}
 };
-el('calculateReturn').onclick=()=>{
+el('calculateReturn').onclick=()=>{kwAccessTarget=null;
  if(points.length<2||request||picking)return;
  resetEndpoints();
  selectedPlan=null;

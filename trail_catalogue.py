@@ -40,7 +40,9 @@ def trail_status(
         except (OSError, ValueError, KeyError, TypeError):
             continue
 
-    return {"mountain_coverage": _kw_coverage(region,mountain_osm_id),
+    return {
+        "mountain_trips": _kw_mountain_trips(region, mountain_osm_id),
+        "mountain_coverage": _kw_coverage(region,mountain_osm_id),
         "region": region,
         "mountain_osm_id": mountain_osm_id,
         "candidates": routes,
@@ -61,4 +63,27 @@ def _kw_coverage(region, mountain_osm_id):
         return {
             "status":"unavailable",
             "navigation_allowed":False
+        }
+
+
+def _kw_mountain_trips(region, mountain_osm_id):
+    import logging
+
+    try:
+        from mountain_trip_catalogue import find_mountain_trips
+
+        return find_mountain_trips(
+            region,
+            mountain_osm_id
+        )
+
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "Mountain trip catalogue unavailable"
+        )
+
+        return {
+            "trips": [],
+            "navigation_allowed": False,
+            "automatic_publication": False
         }

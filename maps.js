@@ -61,6 +61,60 @@ function renderMapFavorites(){
 renderMapFavorites();
 function addPlanAction(panel,f){
  if(f.geometry?.type!=='Point')return;
+
+ // KURDWAY SMART START V1
+ const props = f.properties || {};
+ const mountain =
+     props.category === 'mountain' ||
+     props.natural === 'peak' ||
+     Boolean(props.ele);
+
+ if(mountain){
+     const card = document.createElement('section');
+     card.id = 'kw-smart-start';
+     card.style.padding = '14px';
+     card.style.border = '1px solid #d5ded5';
+     card.style.borderRadius = '12px';
+     card.style.margin = '12px 0';
+
+     const lang = document.getElementById('language')?.value;
+
+     const labels = {
+         en: ['Hiking route', 'START',
+              'No approved hiking route available.'],
+         ckb: ['ڕێڕەوی شاخەوانی', 'دەستپێکردن',
+               'ڕێڕەوی پشتڕاستکراوە بەردەست نییە.'],
+         ku: ['Rêya çiyageriyê', 'DEST PÊ BIKE',
+              'Rêya pejirandî tune ye.']
+     };
+
+     const text = labels[lang] || labels.en;
+
+     const heading = document.createElement('h3');
+     heading.textContent = text[0];
+
+     const note = document.createElement('p');
+     note.textContent = text[2];
+     note.setAttribute('role','status');
+
+     const start = document.createElement('button');
+     start.id = 'kw-smart-start-button';
+     start.type = 'button';
+     start.textContent = text[1];
+     start.disabled = true;
+     start.style.width = '100%';
+     start.style.minHeight = '48px';
+     start.style.borderRadius = '10px';
+     start.style.background = '#184c36';
+     start.style.color = '#ffffff';
+     start.style.opacity = '0.55';
+
+     card.append(heading,note,start);
+     panel.append(card);
+
+     return;
+ }
+
  const b=document.createElement('button');b.textContent='Add to trip plan';b.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:plan-place',{detail:f.geometry.coordinates.slice()}));panel.append(b);
  const nav=document.createElement('button');nav.type='button';nav.textContent='Directions';nav.onclick=()=>window.dispatchEvent(new CustomEvent('kurdway:navigate-place',{detail:{coordinates:f.geometry.coordinates.slice(),title:panel.querySelector('h2')?.textContent||name(f),kind:f.properties?.natural==='peak'||f.properties?.ele?'Mountain':null}}));panel.append(nav);
 }
@@ -263,6 +317,84 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!=
 restoreRecovery();setInterval(updateTrip,1000);updateTrip();
 const status=t=>by('status').textContent=t;
 function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||p['name:ckb']||p['name:ku']||'Unnamed peak';}
+
+// KURDWAY SMART TRAIL PROFILE
+async function loadSmartTrailProfile(f, panel){
+    const props = f.properties || {};
+
+    const section = document.createElement('section');
+    section.id = 'kw-map-trail-profile';
+    section.setAttribute('role', 'status');
+    section.textContent = 'Checking hiking routes…';
+    panel.append(section);
+
+    function add(text){
+        const line = document.createElement('p');
+        line.textContent = text;
+        section.append(line);
+    }
+
+    try {
+        if(!['iq','ir','tr','sy'].includes(props.region)
+            || !/^[0-9]+$/.test(String(props.osm_id || ''))
+            || (props.osm_type && props.osm_type !== 'node')){
+            section.textContent = 'No documented route available.';
+            return;
+        }
+
+        const params = new URLSearchParams({
+            region: props.region,
+            mountain_osm_id: String(props.osm_id)
+        });
+
+        const response = await fetch(
+            '/api/trails/status?' + params,
+            {cache:'no-store', signal:AbortSignal.timeout(10000)}
+        );
+
+        if(!response.ok) throw Error('Trail API unavailable');
+
+        const data = await response.json();
+
+        if(!section.isConnected) return;
+
+        section.replaceChildren();
+
+        const title = document.createElement('h3');
+        title.textContent = 'Hiking routes';
+        section.append(title);
+
+        if(!Array.isArray(data.candidates) || !data.candidates.length){
+            add('No documented hiking routes available.');
+            return;
+        }
+
+        for(const trail of data.candidates){
+            add(trail.name);
+
+            if(Number.isFinite(trail.mapped_distance_m)){
+                add('Mapped trail: ' +
+                    (trail.mapped_distance_m / 1000)
+                    .toFixed(2) + ' km');
+            }
+
+            add('Trailhead: Not verified');
+            add('Return route: Not verified');
+            add('Navigation unavailable pending safety review.');
+
+            for(const warning of trail.hazards || []){
+                add('Warning: ' + warning);
+            }
+        }
+
+    }catch(error){
+        if(section.isConnected){
+            section.textContent =
+                'Route information unavailable.';
+        }
+    }
+}
+
 function showProfile(f){
  selectPlace(f,name(f));
  const p=f.properties, panel=by('profile');
@@ -275,6 +407,87 @@ function showProfile(f){
  if(p.description){const d=document.createElement('p');d.textContent=p.description;panel.append(d);}addFavoriteAction(panel,f);addPlanAction(panel,f);panel.hidden=false;by('explorePanel').scrollTop=0;
  const weatherButton=document.createElement('button');weatherButton.textContent='Mountain forecast';
  const weatherResult=document.createElement('div');weatherResult.setAttribute('role','status');
+ loadSmartTrailProfile(f,panel);
+ // KURDWAY SMART MOUNTAIN V10
+ {
+    const props = f.properties || {};
+    const region = props.region;
+    const osmId = String(props.osm_id || '');
+
+    if (
+        ['ir','iq','tr','sy'].includes(region)
+        && /^[0-9]+$/.test(osmId)
+        && (
+            props.category === 'mountain'
+            || props.natural === 'peak'
+        )
+    ) {
+        const info = document.createElement('p');
+        info.id = 'kw-mountain-coverage';
+        info.setAttribute('role','status');
+
+        const labels = {
+            en: [
+                'Checking mapped trails…',
+                'Mapped segments in nearby area',
+                'Not verified hiking routes',
+                'Trail coverage unavailable'
+            ],
+            ckb: [
+                'پشکنینی ڕێڕەوەکان…',
+                'ڕێڕەوە تۆمارکراوەکانی ناوچەکە',
+                'ڕێڕەوی پشتڕاستکراوە نین',
+                'زانیاری بەردەست نییە'
+            ],
+            ku: [
+                'Rê tên kontrolkirin…',
+                'Rêyên tomarkirî li herêmê',
+                'Rêyên piştrastkirî nînin',
+                'Agahî tune ne'
+            ]
+        };
+
+        const lang = document.getElementById('language')?.value;
+        const t = labels[lang] || labels.en;
+
+        info.textContent = t[0];
+        panel.append(info);
+
+        const params = new URLSearchParams({
+            region: region,
+            mountain_osm_id: osmId
+        });
+
+        fetch('/api/trails/status?' + params, {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(15000)
+        })
+        .then(r => {
+            if(!r.ok) throw new Error('Coverage unavailable');
+            return r.json();
+        })
+        .then(data => {
+            if(!info.isConnected) return;
+
+            const c = data.mountain_coverage;
+
+            if(c?.status !== 'available'){
+                info.textContent = t[3];
+                return;
+            }
+
+            info.textContent =
+                t[1] + ' (±3 km): ' +
+                c.coverage['3'].segments +
+                ' · ' + t[2];
+        })
+        .catch(() => {
+            if(info.isConnected)
+                info.textContent = t[3];
+        });
+    }
+ }
+
  panel.append(weatherButton,weatherResult);
  weatherButton.onclick=async()=>{
  weatherButton.disabled=true;weatherResult.textContent='Loading forecast…';

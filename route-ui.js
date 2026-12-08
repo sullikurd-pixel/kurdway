@@ -38,6 +38,53 @@ function refresh(){
  draw();
 }
 window.addEventListener('kurdway:map-ready',draw);
+
+// KURDWAY SMART TRAIL LAYERS
+function initSmartTrailLayers(){
+    if(!ready || !map) return;
+
+    const layers = [
+        ['kw-trail-access', '#267cdb', true],
+        ['kw-trail-ascent', '#248344', false],
+        ['kw-trail-return', '#df902b', true]
+    ];
+
+    for(const [id, color, dashed] of layers){
+        if(!map.getSource(id)){
+            map.addSource(id, {
+                type: 'geojson',
+                data: empty()
+            });
+        }
+
+        if(!map.getLayer(id)){
+            const paint = {
+                'line-color': color,
+                'line-width': 5,
+                'line-opacity': 0.95
+            };
+
+            if(dashed) paint['line-dasharray'] = [2, 2];
+
+            map.addLayer({
+                id,
+                source: id,
+                type: 'line',
+                layout: {
+                    'line-cap': 'round',
+                    'line-join': 'round'
+                },
+                paint
+            });
+        }
+    }
+}
+
+window.addEventListener(
+    'kurdway:map-ready',
+    initSmartTrailLayers
+);
+
 function invalidate(){
  stopVoiceTrip();
  originGeneration++;

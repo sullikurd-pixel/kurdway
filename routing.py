@@ -121,6 +121,8 @@ def normalize_brouter(data, plan):
 BROUTER_PROFILES = {'walking':'hiking-mountain','hiking':'hiking-mountain','cycling':'trekking','mtb':'mtb','running':'hiking-mountain'}
 
 def calculate_brouter(plan):
+    from trail_safety import check_waypoints, check_route
+    check_waypoints(plan)
     from urllib.parse import urlencode
     params = urlencode({"lonlats":"|".join(f"{p.lon},{p.lat}" for p in plan.points),
                         "profile":BROUTER_PROFILES[plan.activity],"alternativeidx":"0","format":"geojson"})
@@ -130,11 +132,13 @@ def calculate_brouter(plan):
             raw = response.read(MAX_RESPONSE+1)
         if len(raw)>MAX_RESPONSE:
             raise ValueError("Response too large")
-        return normalize_brouter(json.loads(raw), plan)
+        return check_route(normalize_brouter(json.loads(raw), plan))
     except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
         raise HTTPException(503,"No usable local BRouter route. Check coverage, mapped trail and service.") from None
 
 def calculate(plan):
+    from trail_safety import check_waypoints, check_route
+    check_waypoints(plan)
     if os.environ.get("KURDWAY_BROUTER_ENABLED")=="1":
         return calculate_brouter(plan)
     # Fixed loopback endpoint: no arbitrary URL, redirects or proxy.
@@ -148,7 +152,7 @@ def calculate(plan):
         with build_opener(ProxyHandler({}),NoRedirect()).open(req,timeout=25) as response:
             raw=response.read(MAX_RESPONSE+1)
         if len(raw)>MAX_RESPONSE: raise ValueError("Response too large")
-        return normalize_route(json.loads(raw))
+        return check_route(normalize_route(json.loads(raw)))
     except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
         raise HTTPException(503,"No usable route from local engine; check coverage and service") from None
 

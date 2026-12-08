@@ -39,6 +39,8 @@ app.include_router(search_router)
 app.include_router(places_router)
 app.include_router(weather_router)
 app.include_router(routing_router)
+from trail_catalogue import router as trail_router
+app.include_router(trail_router)
 
 @app.get("/api/health")
 def health():
@@ -111,6 +113,18 @@ def figma_ui(name: str):
     path=ROOT/"design-assets"/"figma-ui"/name
     if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(ROOT):raise HTTPException(404)
     return FileResponse(path,headers={"X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox","Cache-Control":"no-cache"})
+
+@app.get("/outdoor-image/{name}")
+def outdoor_image(name: str):
+    if name not in ['qendil-480.webp', 'qendil-960.webp', 'bakur-480.webp', 'bakur-960.webp', 'basur-480.webp', 'basur-960.webp', 'rojhilat-480.webp', 'rojhilat-960.webp', 'rojava-480.webp', 'rojava-960.webp']:raise HTTPException(404)
+    path=ROOT/"design-assets"/"kurdistan-photos"/name
+    if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(ROOT):raise HTTPException(404)
+    return FileResponse(path,media_type="image/webp",headers={"Cache-Control":"public, max-age=86400","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex"})
+
+@app.get("/robots.txt")
+def robots():
+    from fastapi.responses import PlainTextResponse
+    return PlainTextResponse("User-agent: *\nDisallow: /\n",headers={"Cache-Control":"no-store"})
 
 @app.get("/{name}")
 def asset(name: str):

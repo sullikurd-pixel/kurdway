@@ -1,0 +1,38 @@
+{
+  "id": "halgurd-southeast",
+  "name": "Halgurd Southeast",
+  "name_ckb": "هەڵگورد",
+  "region": "iq",
+  "mountain_osm_id": 2486439408,
+  "summit_elevation_m": 3607,
+  "source": "OpenStreetMap",
+  "source_license": "ODbL",
+  "source_segments": [
+    835577487,
+    835577488
+  ],
+  "mapped_distance_m": 3644.59,
+  "segment_gap_m": 0.2,
+  "difficulty": "demanding_mountain_hiking",
+  "surface": "ground",
+  "geometry_connected": true,
+  "summit_connected": true,
+  "trailhead_verified": false,
+  "return_verified": false,
+  "safety_verified": false,
+  "navigation_verified": false,
+  "hazards": [
+    "Reported landmine and unexploded ordnance risk"
+  ],
+  "status": "pending_review",
+  "published": false,
+  "created_at": "2026-12-04T15:16:21.127216+00:00",
+  "geometry": "geometry/halgurd-southeast.geojson",
+  "geometry_sha256": "b15f6903d671c6b3fea94f36a4fb47eb19f6fba52cf8450a1d7ce0bf8b37e8cd",
+  "geometry_valid": true,
+  "geometry_points": 248,
+  "geometry_segments": 2,
+  "geometry_reviewed_at": "2026-12-07T20:07:19.049157+00:00",
+  "navigation_allowed": false,
+  "automatic_publication": false
+}

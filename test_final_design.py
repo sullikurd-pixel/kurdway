@@ -4,7 +4,7 @@ from server import app
 from platform_preview import preview_allowed
 def test_final_design():
     h=Path(__file__).with_name("outdoor.html").read_text()
-    for x in ('data-node-id="16:2"','data-node-id="16:193"','data-node-id="6:2"','data-node-id="16:317"','geometry_reference','intent=plan&activity=hiking','/figma-ui/hero-landscape.svg'):
+    for x in ('data-node-id="16:2"','data-node-id="16:193"','data-node-id="6:2"','data-node-id="16:317"','geometry_reference','intent=plan&activity=hiking','/outdoor-image/qendil-480.webp'):
         assert x in h
     assert "api/mcp/asset" not in h
     assert preview_allowed("GET","/figma-ui/hike.png")

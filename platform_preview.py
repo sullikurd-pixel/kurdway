@@ -7,11 +7,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from server import app
 from routing_preview import route_request
 
-PUBLIC=frozenset({'/figma-ui/arrow.svg','/figma-ui/back-arrow.svg','/figma-ui/back-circle.svg','/figma-ui/bell.svg','/figma-ui/equipment.png','/figma-ui/explore-nav.svg','/figma-ui/food.png','/figma-ui/games.png','/figma-ui/heart.png','/figma-ui/hero-hiker.svg','/figma-ui/hero-landscape.svg','/figma-ui/hero-mask.svg','/figma-ui/hike.png','/figma-ui/home-nav.svg','/figma-ui/instructors.png','/figma-ui/map-marker.png','/figma-ui/menu.svg','/figma-ui/stay.png','/figma-ui/tracks.png',"/map-expansion.js","/api/geography/expansion","/api/geography/expansion/coverage","/offline-routes","/offline-routes.js","/offline-routes.css","/offline-routes-sw.js","/media-studio","/media-studio.js","/media-studio.css","/","/index.html","/outdoor.html","/maps","/maps.html","/brand-logo",
+PUBLIC=frozenset({'/outdoor-image/qendil-480.webp','/outdoor-image/qendil-960.webp','/outdoor-image/bakur-480.webp','/outdoor-image/bakur-960.webp','/outdoor-image/basur-480.webp','/outdoor-image/basur-960.webp','/outdoor-image/rojhilat-480.webp','/outdoor-image/rojhilat-960.webp','/outdoor-image/rojava-480.webp','/outdoor-image/rojava-960.webp','/robots.txt','/figma-ui/arrow.svg','/figma-ui/back-arrow.svg','/figma-ui/back-circle.svg','/figma-ui/bell.svg','/figma-ui/equipment.png','/figma-ui/explore-nav.svg','/figma-ui/food.png','/figma-ui/games.png','/figma-ui/heart.png','/figma-ui/hero-hiker.svg','/figma-ui/hero-landscape.svg','/figma-ui/hero-mask.svg','/figma-ui/hike.png','/figma-ui/home-nav.svg','/figma-ui/instructors.png','/figma-ui/map-marker.png','/figma-ui/menu.svg','/figma-ui/stay.png','/figma-ui/tracks.png',"/map-expansion.js","/api/geography/expansion","/api/geography/expansion/coverage","/offline-routes","/offline-routes.js","/offline-routes.css","/offline-routes-sw.js","/media-studio","/media-studio.js","/media-studio.css","/","/index.html","/outdoor.html","/maps","/maps.html","/brand-logo",
                  "/favicon.ico","/favicon.svg","/style.css","/app.js","/ui.js",
                  "/maps.css","/maps.js","/maps-ui.js","/places-ui.js","/route-ui.js",
                  "/maps.webmanifest","/maps-sw.js","/api/health","/api/geography/peaks",
-                 "/api/geography/places","/api/geography/search","/api/geography/coverage","/api/weather",
+                 "/api/geography/places","/api/geography/search","/api/geography/coverage", "/api/trails/status","/api/weather",
                  "/outdoor-photo/iq","/outdoor-photo/ir","/outdoor-photo/sy","/outdoor-photo/tr"})
 def preview_allowed(method,path):
     return method in {"GET","HEAD"} and path in PUBLIC
@@ -25,7 +25,12 @@ class ReadOnlyPreview:
             return await JSONResponse({"detail":"Not available in read-only preview"},status_code=403,headers={"Cache-Control":"no-store"})(scope,receive,send)
         if scope["type"]=="websocket":
             return await send({"type":"websocket.close","code":1008})
-        await self.app(scope,receive,send)
+        async def preview_send(message):
+            if message["type"]=="http.response.start":
+                message=dict(message)
+                message["headers"]=[(k,v) for k,v in message.get("headers",[]) if k.lower()!=b"x-robots-tag"]+[(b"x-robots-tag",b"noindex, nofollow")]
+            await send(message)
+        await self.app(scope,receive,preview_send)
 
 def main():
     name=os.environ.get("CODESPACE_NAME","")

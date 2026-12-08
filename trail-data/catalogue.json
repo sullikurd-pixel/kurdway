@@ -1,0 +1,18 @@
+{
+  "name": "KurdWay Smart Trail System",
+  "version": 1,
+  "regions": [
+    "iq",
+    "ir",
+    "tr",
+    "sy"
+  ],
+  "routes": [],
+  "requirements": {
+    "source_required": true,
+    "trailhead_required": true,
+    "geometry_required": true,
+    "safety_review_required": true,
+    "automatic_publication": false
+  }
+}

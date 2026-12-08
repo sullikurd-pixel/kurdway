@@ -47,7 +47,8 @@ def search(request:Request,q:str=Query(min_length=2,max_length=100),region:str="
     if category not in CATEGORIES:
         return {"type":"FeatureCollection","features":[],"coverage":"Category not imported in this preview"}
     if len(q.strip())<2:raise HTTPException(422,"Enter a search term")
-    with closing(connect()) as db:rows=search_rows(db,q,region,category,language,limit)
+    from fast_search_engine import indexed_search
+    with closing(connect()) as db:rows=indexed_search(db,q,region,category,language,limit)
     return {"type":"FeatureCollection","features":rows,"attribution":"© OpenStreetMap contributors (ODbL)","coverage":"Imported peaks, settlements, interest points and geometry references; not verified trailheads"}
 @router.get("/api/geography/coverage")
 def coverage(request:Request):

@@ -11,3 +11,19 @@ __pycache__/
 node_modules/
 .DS_Store
 logs/
+
+# KurdWay local generated files
+/KURDWAY_PHOTO_LIBRARY_*.zip
+/KURDWAY_PUBLIC_EXPANSION.jsonl
+/originals/
+/QA-BOT/reports/
+/trail-data/reports/
+/trail-data/sources/
+/trail-data/discovery/
+*.pyc
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.osm.pbf
+*.rd5
+*.log

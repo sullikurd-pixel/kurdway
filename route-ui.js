@@ -241,7 +241,22 @@ el('calculateRoute').onclick=async()=>{
             const follow=el('followRoute');
 
             if(follow&&!follow.disabled&&!follow.hidden){
+
+                if(
+                    kwPendingNavigation &&
+                    distance(
+                        kwPendingNavigation.trailhead,
+                        kwAccessTarget
+                    )<1
+                ){
+                    kwNavigation=kwPendingNavigation.motor;
+                    kwRenderNavigation();
+                }
+
+                kwPendingNavigation=null;
+
                 follow.click();
+
             }
         }
     }

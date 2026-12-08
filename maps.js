@@ -328,7 +328,122 @@ function kwRecoverGPS(){
     updateTrip();
 }
 
+
+// KURDWAY V13 PHASE INTEGRATION
+
+let kwNavigation = null;
+let kwPendingNavigation = null;
+
+function kwRenderNavigation(){
+
+    let panel=document.getElementById('kw-navigation-phase');
+
+    if(!panel){
+
+        panel=document.createElement('div');
+        panel.id='kw-navigation-phase';
+        panel.setAttribute('role','status');
+
+        Object.assign(panel.style,{
+            padding:'10px',
+            fontWeight:'600',
+            borderRadius:'10px'
+        });
+
+        document.getElementById('routeStatus').after(panel);
+    }
+
+    panel.hidden=!kwNavigation;
+
+    if(!kwNavigation)return;
+
+    const state=kwNavigation.status();
+
+    const labels={
+        en:{
+            access:'Access to trailhead',
+            ascent:'Ascent',
+            return:'Return',
+            complete:'Arrival recorded'
+        },
+        ckb:{
+            access:'بەرەو دەستپێکی ڕێڕەو',
+            ascent:'سەرکەوتن',
+            return:'گەڕانەوە',
+            complete:'گەیشتن تۆمار کرا'
+        },
+        ku:{
+            access:'Ber bi destpêka rê ve',
+            ascent:'Hilkişîn',
+            return:'Vegera',
+            complete:'Gihîştin hat tomarkirin'
+        }
+    };
+
+    const colors={
+        access:'#2878db',
+        ascent:'#248344',
+        return:'#b86e13',
+        complete:'#248344'
+    };
+
+    const lang=by('language').value;
+    const t=labels[lang]||labels.en;
+
+    panel.textContent=t[state.phase]+(
+        state.stopped?' · Stopped':
+        state.paused?' · Paused':''
+    );
+
+    panel.dataset.phase=state.phase;
+    panel.style.borderLeft='4px solid '+colors[state.phase];
+}
+
+window.addEventListener('kurdway:gps-fix',e=>{
+
+    if(
+        !kwNavigation ||
+        tripStart===null ||
+        tripEnd!==null ||
+        gpsWatch===null
+    )return;
+
+    if(kwNavigation.paused){
+        kwNavigation.resume();
+    }
+
+    kwNavigation.update(e.detail);
+    kwRenderNavigation();
+});
+
+window.addEventListener('kurdway:gps-stop',()=>{
+
+    kwPendingNavigation=null;
+
+    if(kwNavigation){
+        kwNavigation.stop();
+        kwRenderNavigation();
+    }
+});
+
+window.addEventListener('kurdway:clear-mountain-access',()=>{
+
+    kwPendingNavigation=null;
+
+    if(kwNavigation){
+        kwNavigation.stop();
+        kwNavigation=null;
+        kwRenderNavigation();
+    }
+});
+
+
 function releaseWatch(){
+    if(kwNavigation){
+        kwNavigation.pause();
+        kwRenderNavigation();
+    }
+
     kwCancelGpsRetry();
 gpsGeneration++;if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;}}
 function pauseGPS(){releaseWatch();freezeClock();updateTrip();saveRecovery();gpsStatus('Paused. No track points recorded during pause.');}
@@ -339,6 +454,10 @@ function trackFeatures(){
  return {type:'FeatureCollection',features:[...groups.values()].filter(x=>x.length>1).map(coordinates=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates}}))};
 }
 function clearGPS(){
+    kwPendingNavigation=null;
+    kwNavigation=null;
+    kwRenderNavigation();
+
  stopGPS();removeRecovery();gpsPoints=[];tripStart=null;tripEnd=null;activeSince=null;activeMs=0;tripLeg='outbound';segment=0;
  if(gpsMarker){gpsMarker.remove();gpsMarker=null;}
  if(ready)map.getSource('kw-track').setData(trackFeatures());
@@ -679,6 +798,22 @@ function showProfile(f){
                        || !startButton.isConnected
                        || startButton.disabled)
                         return;
+
+
+                    if(tripStart!==null)return;
+
+                    kwPendingNavigation=null;
+
+                    if(typeof window.KurdwaySmartNavigation==='function'){
+                        try{
+                            kwPendingNavigation={
+                                motor:new window.KurdwaySmartNavigation(trip),
+                                trailhead:trailhead.slice()
+                            };
+                        }catch(error){
+                            console.warn('Smart navigation unavailable');
+                        }
+                    }
 
                     window.dispatchEvent(
                         new CustomEvent(

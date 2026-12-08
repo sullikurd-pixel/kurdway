@@ -214,7 +214,39 @@ el('calculateRoute').onclick=async()=>{
  for(const step of data.instructions||[]){const li=document.createElement('li');li.textContent=step.instruction+' · '+step.distance_m+' m';el('routeInstructions').append(li);}
  if(ready&&map){const bounds=new maplibregl.LngLatBounds();for(const line of route.geometry.coordinates)for(const p of line)bounds.extend(p);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:70,maxZoom:16});}
  }catch(e){if(gen===revision){msg(e.name==='AbortError'?'Route calculation timed out.':e.message);el('buildEndpoints').hidden=!endpointMode;}}
- finally{clearTimeout(timer);if(gen===revision){request=null;refresh();}}
+
+ finally{
+    clearTimeout(timer);
+
+    if(gen===revision){
+
+        request=null;
+        refresh();
+
+        // KURDWAY V12 AUTO FOLLOW
+
+        if(
+            kwAccessTarget
+            && route
+            && points.length===2
+            && distance(
+                [points[1].lon,points[1].lat],
+                kwAccessTarget
+            )<1
+            && gpsAllowed()
+            && tripStart===null
+            && tripEnd===null
+            && gpsWatch===null
+        ){
+            const follow=el('followRoute');
+
+            if(follow&&!follow.disabled&&!follow.hidden){
+                follow.click();
+            }
+        }
+    }
+ }
+
 };
 el('calculateReturn').onclick=()=>{kwAccessTarget=null;
  if(points.length<2||request||picking)return;

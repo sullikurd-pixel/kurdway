@@ -235,7 +235,7 @@ function duration(ms){const s=Math.floor(ms/1000);return [Math.floor(s/3600),Mat
 function updateTrip(){
  const t=tripClock();
  by('tripTime').textContent='Active '+duration(t.active)+' · Paused '+duration(t.pause)+' · Total '+duration(t.total)+' · '+(tripStart===null?'Ready':tripEnd!==null?'Finished':activeSince===null?(gpsWatch!==null?'Waiting for GPS':'Paused'):tripLeg);
- by('gpsPause').disabled=gpsWatch===null;
+ by('gpsPause').disabled=gpsWatch===null&&kwGpsRetryTimer===null;
  by('gpsResume').disabled=gpsWatch!==null||tripStart===null||tripEnd!==null;
  by('gpsReturn').disabled=tripStart===null||tripEnd!==null||tripLeg==='returning';
  by('gpsStop').disabled=tripStart===null||tripEnd!==null;
@@ -266,7 +266,71 @@ function restoreRecovery(){
 if(by('gpsRecovery'))by('gpsRecovery').onchange=()=>{if(by('gpsRecovery').checked)saveRecovery();else removeRecovery();};
 
 function freezeClock(){if(activeSince!==null){activeMs+=Math.max(0,performance.now()-activeSince);activeSince=null;}}
-function releaseWatch(){gpsGeneration++;if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;}}
+
+// KURDWAY V12.3 GPS RECOVERY
+
+let kwGpsRetryTimer = null;
+let kwGpsRetryCount = 0;
+
+function kwCancelGpsRetry(){
+    if(kwGpsRetryTimer !== null){
+        clearTimeout(kwGpsRetryTimer);
+        kwGpsRetryTimer = null;
+    }
+}
+
+function kwRecoverGPS(){
+
+    releaseWatch();
+    freezeClock();
+    updateTrip();
+    saveRecovery();
+
+    if(
+        tripStart === null ||
+        tripEnd !== null ||
+        document.hidden ||
+        !gpsAllowed()
+    ) return;
+
+    if(kwGpsRetryCount >= 3){
+        gpsStatus(
+            'GPS signal unavailable. Tap Resume to retry.'
+        );
+        return;
+    }
+
+    const delay = 3000 * Math.pow(2,kwGpsRetryCount);
+
+    kwGpsRetryCount++;
+
+    gpsStatus(
+        'GPS signal lost. Reconnecting in ' +
+        (delay/1000) + ' seconds...'
+    );
+
+    kwGpsRetryTimer = setTimeout(()=>{
+
+        kwGpsRetryTimer = null;
+
+        if(
+            tripStart !== null &&
+            tripEnd === null &&
+            !document.hidden &&
+            gpsAllowed() &&
+            gpsWatch === null
+        ){
+            segment++;
+            beginWatch();
+        }
+
+    },delay);
+    updateTrip();
+}
+
+function releaseWatch(){
+    kwCancelGpsRetry();
+gpsGeneration++;if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;}}
 function pauseGPS(){releaseWatch();freezeClock();updateTrip();saveRecovery();gpsStatus('Paused. No track points recorded during pause.');}
 function stopGPS(){window.dispatchEvent(new Event('kurdway:gps-stop'));releaseWatch();freezeClock();if(tripStart!==null&&tripEnd===null)tripEnd=performance.now();updateTrip();saveRecovery();gpsStatus('Finished. Export or clear to start another hike.');}
 function trackFeatures(){
@@ -290,6 +354,7 @@ function beginWatch(){
  if(!Number.isFinite(longitude)||!Number.isFinite(latitude)||Math.abs(latitude)>90||Math.abs(longitude)>180||!Number.isFinite(accuracy)||accuracy<0||!Number.isFinite(pos.timestamp)||Math.abs(Date.now()-pos.timestamp)>30000)return;
  if(gpsPoints.length>=GPS_LIMIT){stopGPS();gpsStatus('Track limit reached. Export and clear.');return;}
  if(activeSince===null)activeSince=performance.now();updateTrip();
+ kwGpsRetryCount=0;
  const first=gpsPoints.length===0;
  gpsPoints.push({longitude,latitude,accuracy,time:pos.timestamp,segment,leg:tripLeg});window.dispatchEvent(new CustomEvent('kurdway:gps-fix',{detail:{longitude,latitude,accuracy,time:pos.timestamp}}));saveRecovery();
  by('gpsExport').disabled=false;
@@ -299,12 +364,22 @@ function beginWatch(){
  map.getSource('kw-track').setData(trackFeatures());
  }catch(e){console.warn('Track display unavailable');}}
  gpsStatus(gpsPoints.length+' local fixes · accuracy '+Math.round(accuracy)+' m · '+new Date(pos.timestamp).toLocaleTimeString());
- },err=>{if(generation!==gpsGeneration)return;pauseGPS();if(!gpsPoints.length){tripStart=null;tripEnd=null;activeMs=0;segment=0;updateTrip();}gpsStatus(err.code===1?'Location permission denied. Allow location for this website in Safari Settings → Websites → Location, then tap Start.':err.code===3?'GPS timed out. Try outdoors or check Mac Location Services, then tap Start or Resume.':'Location unavailable. Check device Location Services and retry.');},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+
+},err=>{
+    if(generation!==gpsGeneration)return;
+
+    if(err.code===2 || err.code===3){
+        kwRecoverGPS();
+        return;
+    }
+
+    pauseGPS();
+if(!gpsPoints.length){tripStart=null;tripEnd=null;activeMs=0;segment=0;updateTrip();}gpsStatus(err.code===1?'Location permission denied. Allow location for this website in Safari Settings → Websites → Location, then tap Start.':err.code===3?'GPS timed out. Try outdoors or check Mac Location Services, then tap Start or Resume.':'Location unavailable. Check device Location Services and retry.');},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
  updateTrip();
  }catch(e){pauseGPS();gpsStatus('Location could not start.');}
 }
-function startGPS(){if(!gpsAllowed()){gpsStatus('GPS unavailable: enable Location Services and use a secure connection.');return;}if(tripStart!==null)return;tripStart=performance.now();tripEnd=null;beginWatch();}
-function resumeGPS(){if(tripStart===null||tripEnd!==null||gpsWatch!==null||!gpsAllowed())return;segment++;beginWatch();}
+function startGPS(){kwGpsRetryCount=0;kwCancelGpsRetry();if(!gpsAllowed()){gpsStatus('GPS unavailable: enable Location Services and use a secure connection.');return;}if(tripStart!==null)return;tripStart=performance.now();tripEnd=null;beginWatch();}
+function resumeGPS(){if(tripStart===null||tripEnd!==null||gpsWatch!==null||!gpsAllowed())return;kwCancelGpsRetry();kwGpsRetryCount=0;segment++;beginWatch();}
 function startReturn(){if(tripStart===null||tripEnd!==null||tripLeg==='returning')return;tripLeg='returning';segment++;updateTrip();gpsStatus('Return leg selected. This records your trip, not turn-by-turn navigation.');}
 function exportGPS(){
  if(!gpsPoints.length)return;
@@ -313,7 +388,7 @@ function exportGPS(){
 }
 by('quickStart').onclick=()=>{if(tripStart===null&&selectedDestination){const mountainStart=by('profile')?.querySelector('#kw-smart-start-button');if(mountainStart){if(mountainStart.disabled){openPanel('explorePanel');}else{mountainStart.click();}return;}window.dispatchEvent(new CustomEvent('kurdway:navigate-place',{detail:selectedDestination.slice()}));return;}openPanel('gpsPanel');if(!gpsAllowed()){gpsStatus('Location unavailable in this browser. Check Location Services and website permissions.');return;}if(tripStart===null)startGPS();else if(tripEnd!==null)gpsStatus('Trip finished. Export your track before clearing it to start a new trip.');else if(gpsWatch===null)resumeGPS();};by('gpsStart').onclick=startGPS;by('gpsStop').onclick=stopGPS;by('gpsPause').onclick=pauseGPS;by('gpsResume').onclick=resumeGPS;by('gpsReturn').onclick=startReturn;by('gpsClear').onclick=()=>{if(!gpsPoints.length||window.confirm('Delete this private track?'))clearGPS();};by('gpsExport').onclick=exportGPS;
 window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)pauseGPS();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!==null)pauseGPS();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(gpsWatch!==null||kwGpsRetryTimer!==null))pauseGPS();});
 restoreRecovery();setInterval(updateTrip,1000);updateTrip();
 const status=t=>by('status').textContent=t;
 function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||p['name:ckb']||p['name:ku']||'Unnamed peak';}
@@ -778,7 +853,7 @@ function setNearbyEnabled(enabled){
  nearbyEnabled=enabled;try{localStorage.setItem('kurdway-nearby-enabled',enabled?'on':'off');}catch(e){}
  by('nearbyLocate').textContent=enabled?'GPS ON · Turn off':'GPS OFF · Turn on';
  by('nearbyLocate').setAttribute('aria-pressed',String(enabled));
- if(enabled){locateNearby();}else{clearNearby();if(gpsWatch!==null)pauseGPS();by('nearbyStatus').textContent='GPS off. Choose a region manually.';}
+ if(enabled){locateNearby();}else{clearNearby();if(gpsWatch!==null||kwGpsRetryTimer!==null)pauseGPS();by('nearbyStatus').textContent='GPS off. Choose a region manually.';}
  updateTrip();
 }
 by('nearbyLocate').onclick=()=>setNearbyEnabled(!nearbyEnabled);

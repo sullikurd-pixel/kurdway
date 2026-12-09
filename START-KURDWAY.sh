@@ -11,7 +11,7 @@ echo "===== STARTING KURDWAY ====="
 if ! docker inspect -f '{{.State.Running}}' \
 kurdway-brouter 2>/dev/null | grep -qx true; then
 
-    docker start kurdway-brouter
+    ./REPAIR-BROUTER.sh
 
 fi
 

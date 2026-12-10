@@ -136,7 +136,7 @@ jobs:
         run: |
           /tmp/fortress-security/bin/python -m bandit \
             -r server.py routing.py platform_preview.py \
-            elevation_profile.py passkey_challenge.py passkey_storage.py passkey_identity.py passkey_vault.py passkey_sessions.py passkey_service.py intelligence governance \
+            elevation_profile.py passkey_challenge.py passkey_storage.py passkey_identity.py passkey_vault.py passkey_sessions.py passkey_service.py registration_authorization.py intelligence governance \
             -lll
 
       - name: Install Gitleaks

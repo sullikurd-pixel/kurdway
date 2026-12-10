@@ -207,6 +207,14 @@ def main():
         ]
     )
 
+    run_check(
+        "Passkey registration authorization",
+        [
+            sys.executable, "-m", "pytest", "-q",
+            "test_registration_authorization.py"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

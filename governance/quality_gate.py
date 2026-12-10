@@ -191,6 +191,14 @@ def main():
         ]
     )
 
+    run_check(
+        "Atomic passkey session security",
+        [
+            sys.executable, "-m", "pytest", "-q",
+            "test_passkey_sessions.py"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

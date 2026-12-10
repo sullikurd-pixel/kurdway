@@ -48,6 +48,37 @@ class PasskeySessions(AccountCredentialVault):
                 ON passkey_sessions(credential_id)
             """)
 
+            conn.execute("""
+                CREATE TRIGGER IF NOT EXISTS
+                    passkey_account_session_revocation
+                AFTER UPDATE OF blocked, role ON users
+                WHEN NEW.blocked != 0
+                    OR NEW.role != 'user'
+                    OR OLD.blocked != NEW.blocked
+                    OR OLD.role != NEW.role
+                BEGIN
+                    DELETE FROM passkey_sessions
+                    WHERE credential_id IN (
+                        SELECT k.credential_id
+                        FROM account_passkeys k
+                        JOIN passkey_identities p
+                            ON p.user_handle = k.user_handle
+                        WHERE p.user_id = NEW.id
+                    );
+                END
+            """)
+
+            conn.execute("""
+                CREATE TRIGGER IF NOT EXISTS
+                    passkey_credential_session_revocation
+                AFTER UPDATE OF revoked_at ON account_passkeys
+                WHEN NEW.revoked_at IS NOT NULL
+                BEGIN
+                    DELETE FROM passkey_sessions
+                    WHERE credential_id = NEW.credential_id;
+                END
+            """)
+
     def issue_verified(
         self,
         handle,

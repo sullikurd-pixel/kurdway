@@ -329,3 +329,187 @@ def test_deleted_account_id_reuse(env):
 
     assert new != old
     assert sessions.resolve_session(token) is None
+
+
+def test_block_then_unblock_does_not_restore_session(env):
+
+    sessions, _, connect, _ = env
+
+    token = issue(env)
+
+    with closing(connect()) as conn, conn:
+
+        conn.execute(
+            "UPDATE users SET blocked=1 WHERE id=1"
+        )
+
+        conn.execute(
+            "UPDATE users SET blocked=0 WHERE id=1"
+        )
+
+    assert sessions.resolve_session(token) is None
+
+    replacement = issue(env, 1, 2)
+
+    assert sessions.resolve_session(replacement) == 1
+
+
+def test_role_change_does_not_restore_session(env):
+
+    sessions, _, connect, _ = env
+
+    token = issue(env)
+
+    with closing(connect()) as conn, conn:
+
+        conn.execute(
+            "UPDATE users SET role='admin' WHERE id=1"
+        )
+
+        conn.execute(
+            "UPDATE users SET role='user' WHERE id=1"
+        )
+
+    assert sessions.resolve_session(token) is None
+
+
+def test_block_physically_removes_session(env):
+
+    _, _, connect, _ = env
+
+    issue(env)
+
+    with closing(connect()) as conn, conn:
+
+        conn.execute(
+            "UPDATE users SET blocked=1 WHERE id=1"
+        )
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM passkey_sessions"
+        ).fetchone()[0] == 0
+
+
+def test_revoke_physically_removes_session(env):
+
+    sessions, _, connect, handle = env
+
+    issue(env)
+
+    assert sessions.revoke(handle, b"credential")
+
+    with closing(connect()) as conn:
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM passkey_sessions"
+        ).fetchone()[0] == 0
+
+
+def test_account_block_revokes_all_passkey_sessions(env):
+
+    sessions, _, connect, handle = env
+
+    first = issue(env)
+
+    sessions.register_verified(
+        handle,
+        b"second-key",
+        b"synthetic-public-key"
+    )
+
+    second = sessions.issue_verified(
+        handle,
+        b"second-key",
+        0, 1, False, False
+    )
+
+    assert sessions.resolve_session(first) == 1
+    assert sessions.resolve_session(second) == 1
+
+    with closing(connect()) as conn, conn:
+
+        conn.execute(
+            "UPDATE users SET blocked=1 WHERE id=1"
+        )
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM passkey_sessions"
+        ).fetchone()[0] == 0
+
+    assert sessions.resolve_session(first) is None
+    assert sessions.resolve_session(second) is None
+
+
+def test_revocation_isolates_other_accounts(env):
+
+    sessions, bridge, connect, _ = env
+
+    first = issue(env)
+
+    other = bridge.ensure_identity(2)
+
+    sessions.register_verified(
+        other,
+        b"other-credential",
+        b"synthetic-key"
+    )
+
+    second = sessions.issue_verified(
+        other,
+        b"other-credential",
+        0, 1, False, False
+    )
+
+    with closing(connect()) as conn, conn:
+
+        conn.execute(
+            "UPDATE users SET blocked=1 WHERE id=1"
+        )
+
+    assert sessions.resolve_session(first) is None
+    assert sessions.resolve_session(second) == 2
+
+
+def test_revocation_transaction_rollback(env):
+
+    sessions, _, connect, _ = env
+
+    token = issue(env)
+
+    with closing(connect()) as conn:
+
+        conn.execute("BEGIN IMMEDIATE")
+
+        conn.execute(
+            "UPDATE users SET blocked=1 WHERE id=1"
+        )
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM passkey_sessions"
+        ).fetchone()[0] == 0
+
+        conn.rollback()
+
+    assert sessions.resolve_session(token) == 1
+
+
+def test_revocation_initialization_idempotent(env):
+
+    sessions, _, connect, _ = env
+
+    sessions.initialize_sessions()
+    sessions.initialize_sessions()
+
+    with closing(connect()) as conn:
+
+        triggers = conn.execute("""
+            SELECT COUNT(*)
+            FROM sqlite_master
+            WHERE type='trigger'
+            AND name IN (
+                'passkey_account_session_revocation',
+                'passkey_credential_session_revocation'
+            )
+        """).fetchone()[0]
+
+        assert triggers == 2

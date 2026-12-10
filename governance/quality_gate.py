@@ -175,6 +175,14 @@ def main():
         ]
     )
 
+    run_check(
+        "Passkey identity bridge",
+        [
+            sys.executable, "-m", "pytest", "-q",
+            "test_passkey_identity.py"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

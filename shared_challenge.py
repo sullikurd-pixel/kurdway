@@ -4,6 +4,7 @@ import hashlib
 import secrets
 import time
 from contextlib import closing
+from account_security_epoch import AccountSecurityEpoch
 
 
 class SharedChallengeStore:
@@ -180,6 +181,25 @@ class SharedChallengeStore:
 
     def consume(self, identifier, handle, purpose, binding):
 
+        result = self._consume(
+            identifier, handle, purpose, binding, False
+        )
+
+        return result
+
+    def consume_with_epoch(
+        self, identifier, handle, purpose, binding
+    ):
+
+        return self._consume(
+            identifier, handle, purpose, binding, True
+        )
+
+    def _consume(
+        self, identifier, handle, purpose, binding,
+        include_epoch
+    ):
+
         self._validate(handle, purpose, binding)
 
         if not isinstance(identifier, str):
@@ -211,4 +231,15 @@ class SharedChallengeStore:
                 int(time.time())
             )).fetchone()
 
-            return row[0] if row else None
+            if row is None:
+                return None
+
+            if include_epoch:
+
+                epoch = AccountSecurityEpoch._current(
+                    conn, handle
+                )
+
+                return row[0], epoch
+
+            return row[0]

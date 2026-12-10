@@ -142,11 +142,16 @@ jobs:
           set -euo pipefail
           PYTHONPATH="$GITHUB_WORKSPACE" timeout 120 python -m pytest -q test_atomic_credential.py
 
+      - name: Integrated account and registration security
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 python -m pytest -q test_account_security_epoch.py test_integrated_epoch.py test_atomic_registration.py
+
       - name: High severity static security gate
         run: |
           /tmp/fortress-security/bin/python -m bandit \
             -r server.py routing.py platform_preview.py \
-            elevation_profile.py passkey_challenge.py passkey_storage.py passkey_identity.py passkey_vault.py passkey_sessions.py passkey_service.py registration_authorization.py shared_challenge.py intelligence governance \
+            elevation_profile.py passkey_challenge.py passkey_storage.py passkey_identity.py passkey_vault.py passkey_sessions.py passkey_service.py registration_authorization.py shared_challenge.py account_security_epoch.py member_registration_guard.py intelligence governance \
             -lll
 
       - name: Install Gitleaks

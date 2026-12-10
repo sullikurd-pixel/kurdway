@@ -10,6 +10,9 @@ import hashlib
 import json
 import re
 
+from shared_challenge import SharedChallengeStore
+from member_registration_guard import MemberRegistrationGuard
+
 from webauthn import (
     generate_registration_options,
     generate_authentication_options,
@@ -69,6 +72,9 @@ class PasskeyService:
 
         self.identity = identity
         self.sessions = sessions
+        if not isinstance(challenges, SharedChallengeStore):
+            raise ValueError("Shared challenge storage required")
+
         self.challenges = challenges
 
         self.origin = origin
@@ -137,10 +143,14 @@ class PasskeyService:
 
         handle = self.identity.ensure_identity(user_id)
 
+        MemberRegistrationGuard(
+            self.sessions._connect
+        ).authorize(handle, session_binding)
+
         binding = self._binding(handle, session_binding)
 
         identifier, challenge = self.challenges.issue(
-            "registration", binding
+            handle, "registration", binding
         )
 
         options = generate_registration_options(
@@ -167,15 +177,18 @@ class PasskeyService:
 
         handle = self.identity.ensure_identity(user_id)
 
-        expected = self.challenges.consume(
+        proof = self.challenges.consume_with_epoch(
             identifier,
+            handle,
             "registration",
             self._binding(handle, session_binding)
         )
 
-        if expected is None:
+        if proof is None:
 
             raise PermissionError("Challenge unavailable")
+
+        expected, epoch = proof
 
         raw_id = self._client(
             credential, "webauthn.create"
@@ -199,7 +212,9 @@ class PasskeyService:
             verified.credential_public_key,
             verified.sign_count,
             verified.credential_device_type.value == "multi_device",
-            verified.credential_backed_up
+            verified.credential_backed_up,
+            registration_session=session_binding,
+            expected_epoch=epoch
         )
 
         return encode(verified.credential_id)
@@ -213,6 +228,7 @@ class PasskeyService:
             raise PermissionError("Account unavailable")
 
         identifier, challenge = self.challenges.issue(
+            handle,
             "authentication",
             self._binding(handle, session_binding)
         )
@@ -232,15 +248,18 @@ class PasskeyService:
         identifier, credential
     ):
 
-        expected = self.challenges.consume(
+        proof = self.challenges.consume_with_epoch(
             identifier,
+            handle,
             "authentication",
             self._binding(handle, session_binding)
         )
 
-        if expected is None:
+        if proof is None:
 
             raise PermissionError("Challenge unavailable")
+
+        expected, epoch = proof
 
         raw_id = self._client(
             credential, "webauthn.get"
@@ -283,5 +302,6 @@ class PasskeyService:
             verified.new_sign_count,
             verified.credential_device_type.value == "multi_device",
             verified.credential_backed_up,
-            expected_public_key=saved["public_key"]
+            expected_public_key=saved["public_key"],
+            expected_epoch=epoch
         )

@@ -10,6 +10,7 @@ import time
 
 from contextlib import closing
 
+from account_security_epoch import AccountSecurityEpoch
 from passkey_storage import CredentialStore
 from passkey_vault import AccountCredentialVault
 
@@ -88,7 +89,8 @@ class PasskeySessions(AccountCredentialVault):
         backup_eligible,
         backed_up,
         *,
-        expected_public_key=None
+        expected_public_key=None,
+        expected_epoch=None
     ):
 
         self._handle(handle)
@@ -126,6 +128,19 @@ class PasskeySessions(AccountCredentialVault):
 
             if self._active(conn, handle) is None:
                 raise PermissionError("Account unavailable")
+
+            if expected_epoch is not None:
+
+                AccountSecurityEpoch(
+                    self._connect
+                ).require_current(
+                    conn, handle, expected_epoch
+                )
+
+                if expected_public_key is None:
+                    raise ValueError(
+                        "Verified public key required"
+                    )
 
             if expected_public_key is not None:
 

@@ -231,6 +231,16 @@ def main():
         ]
     )
 
+    run_check(
+        "Integrated account security and registration",
+        [
+            sys.executable, "-m", "pytest", "-q",
+            "test_account_security_epoch.py",
+            "test_integrated_epoch.py",
+            "test_atomic_registration.py"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

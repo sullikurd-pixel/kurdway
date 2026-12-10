@@ -1,4 +1,5 @@
 import secrets
+import time
 import sqlite3
 import tempfile
 
@@ -7,7 +8,9 @@ from contextlib import closing
 
 from passkey_identity import IdentityBridge
 from passkey_sessions import PasskeySessions
-from passkey_challenge import ChallengeStore
+from shared_challenge import SharedChallengeStore
+from account_security_epoch import AccountSecurityEpoch
+from member_registration_guard import MemberRegistrationGuard
 
 from passkey_service import PasskeyService, encode, decode
 
@@ -62,7 +65,11 @@ with tempfile.TemporaryDirectory() as folder:
     sessions.initialize()
     sessions.initialize_sessions()
 
-    challenges = ChallengeStore()
+    epochs = AccountSecurityEpoch(connect)
+    epochs.initialize()
+
+    challenges = SharedChallengeStore(connect)
+    challenges.initialize()
 
     service = PasskeyService(
         identity,
@@ -76,6 +83,27 @@ with tempfile.TemporaryDirectory() as folder:
 
     handle = identity.ensure_identity(1)
     other = identity.ensure_identity(2)
+
+    with closing(connect()) as conn, conn:
+
+        conn.execute('''
+            CREATE TABLE customer_sessions(
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                expires INTEGER NOT NULL
+            )
+        ''')
+
+        conn.execute(
+            "INSERT INTO customer_sessions VALUES(?,?,?)",
+            (
+                MemberRegistrationGuard.digest(binding),
+                1,
+                int(time.time())+3600
+            )
+        )
+
+    MemberRegistrationGuard(connect).initialize()
 
     identifier, options = service.begin_registration(
         1, binding
@@ -116,6 +144,7 @@ with tempfile.TemporaryDirectory() as folder:
 
     expected = challenges.consume(
         identifier,
+        handle,
         "registration",
         service._binding(handle, binding)
     )
@@ -146,6 +175,7 @@ with tempfile.TemporaryDirectory() as folder:
 
     expected = challenges.consume(
         identifier,
+        handle,
         "authentication",
         service._binding(handle, binding)
     )
@@ -154,6 +184,7 @@ with tempfile.TemporaryDirectory() as folder:
 
     assert challenges.consume(
         identifier,
+        handle,
         "authentication",
         service._binding(handle, binding)
     ) is None

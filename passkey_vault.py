@@ -9,6 +9,8 @@ import time
 
 from contextlib import closing
 from passkey_storage import CredentialStore
+from member_registration_guard import MemberRegistrationGuard
+from account_security_epoch import AccountSecurityEpoch
 
 
 class AccountCredentialVault:
@@ -91,7 +93,10 @@ class AccountCredentialVault:
 
     def register_verified(
         self, handle, credential_id, public_key,
-        sign_count=0, backup_eligible=False, backed_up=False
+        sign_count=0, backup_eligible=False, backed_up=False,
+        *,
+        registration_session=None,
+        expected_epoch=None
     ):
 
         self._handle(handle)
@@ -119,6 +124,31 @@ class AccountCredentialVault:
 
             if self._active(conn, handle) is None:
                 raise PermissionError("Account unavailable")
+
+            if (
+                registration_session is not None
+                or expected_epoch is not None
+            ):
+
+                if registration_session is None:
+                    raise PermissionError(
+                        "Registration session required"
+                    )
+
+                if expected_epoch is None:
+                    raise PermissionError(
+                        "Security generation required"
+                    )
+
+                MemberRegistrationGuard.require_session(
+                    conn, handle, registration_session
+                )
+
+                AccountSecurityEpoch(
+                    self._connect
+                ).require_current(
+                    conn, handle, expected_epoch
+                )
 
             count = conn.execute("""
                 SELECT COUNT(*) FROM account_passkeys

@@ -1,4 +1,6 @@
 import hashlib
+import time
+from member_registration_guard import MemberRegistrationGuard
 import json
 import secrets
 import sqlite3
@@ -21,7 +23,10 @@ from webauthn.helpers.exceptions import (
 
 from passkey_identity import IdentityBridge
 from passkey_sessions import PasskeySessions
-from passkey_challenge import ChallengeStore
+from shared_challenge import SharedChallengeStore
+from account_security_epoch import AccountSecurityEpoch
+from unittest.mock import patch
+import passkey_service as service_module
 from passkey_service import PasskeyService, encode, decode
 
 
@@ -76,7 +81,11 @@ with tempfile.TemporaryDirectory() as folder:
     sessions.initialize()
     sessions.initialize_sessions()
 
-    challenges = ChallengeStore()
+    epochs = AccountSecurityEpoch(connect)
+    epochs.initialize()
+
+    challenges = SharedChallengeStore(connect)
+    challenges.initialize()
 
     service = PasskeyService(
         identity,
@@ -89,6 +98,28 @@ with tempfile.TemporaryDirectory() as folder:
     other = identity.ensure_identity(2)
 
     binding = secrets.token_urlsafe(32)
+
+    with closing(connect()) as conn, conn:
+
+        conn.execute('''
+            CREATE TABLE customer_sessions(
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                expires INTEGER NOT NULL
+            )
+        ''')
+
+        conn.execute(
+            "INSERT INTO customer_sessions VALUES(?,?,?)",
+            (
+                MemberRegistrationGuard.digest(binding),
+                1,
+                int(time.time())+3600
+            )
+        )
+
+    guard = MemberRegistrationGuard(connect)
+    guard.initialize()
 
     key = ec.generate_private_key(ec.SECP256R1())
 
@@ -396,7 +427,134 @@ with tempfile.TemporaryDirectory() as folder:
 
     print("SERVICE FRESH AUTHENTICATION PASS")
 
-    identifier, credential = assertion(counter=4)
+    # Verify a pending challenge cannot survive blocking
+    # and reopening the same account.
+
+    pending_id, pending_credential = assertion(counter=4)
+
+    def change_account(sql_statements):
+
+        with closing(connect()) as conn, conn:
+
+            conn.execute("BEGIN IMMEDIATE")
+
+            for sql in sql_statements:
+                conn.execute(sql)
+
+    change_account((
+        "UPDATE users SET blocked=1 WHERE id=1",
+        "UPDATE users SET blocked=0 WHERE id=1"
+    ))
+
+    reject(lambda: finish(pending_id, pending_credential))
+
+    print("SERVICE PENDING CHALLENGE REVOCATION PASS")
+
+    # Simulate a committed account change after genuine
+    # signature verification, before session issuance.
+
+    original_verify = (
+        service_module.verify_authentication_response
+    )
+
+    def verify_then_block(**kwargs):
+
+        result = original_verify(**kwargs)
+
+        change_account((
+            "UPDATE users SET blocked=1 WHERE id=1",
+            "UPDATE users SET blocked=0 WHERE id=1"
+        ))
+
+        return result
+
+    pending_id, pending_credential = assertion(counter=4)
+
+    with patch.object(
+        service_module,
+        "verify_authentication_response",
+        side_effect=verify_then_block
+    ):
+
+        reject(lambda: finish(
+            pending_id, pending_credential
+        ))
+
+    assert sessions.get_active(
+        handle, credential_id
+    )["sign_count"] == 3
+
+    with closing(connect()) as conn:
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM passkey_sessions"
+        ).fetchone()[0] == 0
+
+    print("SERVICE MID-VERIFICATION BLOCK REJECTED")
+
+    def verify_then_change_role(**kwargs):
+
+        result = original_verify(**kwargs)
+
+        change_account((
+            "UPDATE users SET role='admin' WHERE id=1",
+            "UPDATE users SET role='user' WHERE id=1"
+        ))
+
+        return result
+
+    pending_id, pending_credential = assertion(counter=4)
+
+    with patch.object(
+        service_module,
+        "verify_authentication_response",
+        side_effect=verify_then_change_role
+    ):
+
+        reject(lambda: finish(
+            pending_id, pending_credential
+        ))
+
+    assert sessions.get_active(
+        handle, credential_id
+    )["sign_count"] == 3
+
+    print("SERVICE MID-VERIFICATION ROLE CHANGE REJECTED")
+
+    # A completely new ceremony must still work.
+
+    fresh_id, fresh_credential = assertion(counter=4)
+
+    new_token = finish(fresh_id, fresh_credential)
+
+    assert sessions.resolve_session(new_token) == 1
+
+    print("SERVICE FRESH EPOCH AUTHENTICATION PASS")
+
+    # Different service instances must share challenges.
+
+    second_service = PasskeyService(
+        identity,
+        PasskeySessions(connect),
+        SharedChallengeStore(connect),
+        ORIGIN
+    )
+
+    pending_id, pending_credential = assertion(counter=5)
+
+    new_token = second_service.finish_authentication(
+        handle, binding, pending_id, pending_credential
+    )
+
+    assert sessions.resolve_session(new_token) == 1
+
+    reject(lambda: finish(
+        pending_id, pending_credential
+    ))
+
+    print("SERVICE CROSS-INSTANCE CHALLENGE PASS")
+
+    identifier, credential = assertion(counter=6)
 
     assert sessions.revoke(handle, credential_id)
 

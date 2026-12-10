@@ -86,10 +86,18 @@ class PasskeySessions(AccountCredentialVault):
         expected_counter,
         new_counter,
         backup_eligible,
-        backed_up
+        backed_up,
+        *,
+        expected_public_key=None
     ):
 
         self._handle(handle)
+
+        if expected_public_key is not None:
+            if not isinstance(expected_public_key, bytes):
+                raise ValueError("Invalid verified public key")
+            if not 1 <= len(expected_public_key) <= 8192:
+                raise ValueError("Invalid verified public key")
 
         CredentialStore._credential_id(credential_id)
         CredentialStore._counter(expected_counter)
@@ -118,6 +126,25 @@ class PasskeySessions(AccountCredentialVault):
 
             if self._active(conn, handle) is None:
                 raise PermissionError("Account unavailable")
+
+            if expected_public_key is not None:
+
+                key = conn.execute(
+                    '''
+                    SELECT public_key
+                    FROM account_passkeys
+                    WHERE credential_id = ?
+                    AND user_handle = ?
+                    AND revoked_at IS NULL
+                    ''',
+                    (credential_id, handle)
+                ).fetchone()
+
+                if key is None or key[0] != expected_public_key:
+
+                    raise PermissionError(
+                        "Verified credential changed"
+                    )
 
             updated = conn.execute("""
                 UPDATE account_passkeys

@@ -282,5 +282,6 @@ class PasskeyService:
             saved["sign_count"],
             verified.new_sign_count,
             verified.credential_device_type.value == "multi_device",
-            verified.credential_backed_up
+            verified.credential_backed_up,
+            expected_public_key=saved["public_key"]
         )

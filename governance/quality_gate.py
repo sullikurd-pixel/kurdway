@@ -223,6 +223,14 @@ def main():
         ]
     )
 
+    run_check(
+        "Atomic credential verification",
+        [
+            sys.executable, "-m", "pytest", "-q",
+            "test_atomic_credential.py"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

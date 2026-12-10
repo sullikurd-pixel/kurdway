@@ -137,6 +137,11 @@ jobs:
           set -euo pipefail
           PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 python -m pytest -q test_shared_challenge.py
 
+      - name: Atomic credential verification security
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$GITHUB_WORKSPACE" timeout 120 python -m pytest -q test_atomic_credential.py
+
       - name: High severity static security gate
         run: |
           /tmp/fortress-security/bin/python -m bandit \

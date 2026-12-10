@@ -21,7 +21,7 @@ jobs:
   security:
     name: KurdWay Security Gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -57,6 +57,13 @@ jobs:
           /tmp/kurdway-passkey-lab/bin/python -m pip install -r security_tests/passkey-requirements.txt
           /tmp/kurdway-passkey-lab/bin/python -m pip check
 
+      - name: Install isolated browser test environment
+        run: |
+          python -m venv /tmp/kurdway-browser-lab
+          /tmp/kurdway-browser-lab/bin/python -m pip install --upgrade pip==26.3.1
+          /tmp/kurdway-browser-lab/bin/python -m pip install -r security_tests/browser-requirements.txt
+          /tmp/kurdway-browser-lab/bin/python -m pip check
+
       - name: Full installed dependency security gate
         run: |
           set -euo pipefail
@@ -91,10 +98,21 @@ jobs:
           audit_environment "$(command -v python)" application
           audit_environment /tmp/fortress-security/bin/python security-tools
           audit_environment /tmp/kurdway-passkey-lab/bin/python passkey-lab
+          audit_environment /tmp/kurdway-browser-lab/bin/python browser-lab
 
       - name: Cryptographic passkey regression
         run: |
           PYTHONPATH="$GITHUB_WORKSPACE" /tmp/kurdway-passkey-lab/bin/python security_tests/passkey_crypto_lab.py
+
+      - name: Install Chromium test browser
+        run: |
+          /tmp/kurdway-browser-lab/bin/python -m playwright install --with-deps chromium
+
+      - name: Browser passkey security regression
+        run: |
+          set -euo pipefail
+
+          PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 /tmp/kurdway-browser-lab/bin/python security_tests/browser_passkey_lab.py /tmp/kurdway-passkey-lab/bin/python "$GITHUB_WORKSPACE/security_tests/verify_browser.py"
 
       - name: High severity static security gate
         run: |

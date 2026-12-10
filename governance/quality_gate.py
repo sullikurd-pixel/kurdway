@@ -199,6 +199,14 @@ def main():
         ]
     )
 
+    run_check(
+        "Integrated identity security",
+        [
+            sys.executable, "-m",
+            "security_tests.integrated_identity_lab"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

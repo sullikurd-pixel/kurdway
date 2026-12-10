@@ -104,6 +104,12 @@ jobs:
         run: |
           PYTHONPATH="$GITHUB_WORKSPACE" /tmp/kurdway-passkey-lab/bin/python security_tests/passkey_crypto_lab.py
 
+      - name: Integrated identity and cryptographic security
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 python security_tests/integrated_identity_lab.py
+          PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 /tmp/kurdway-passkey-lab/bin/python security_tests/integrated_crypto_lab.py
+
       - name: Install Chromium test browser
         run: |
           /tmp/kurdway-browser-lab/bin/python -m playwright install --with-deps chromium

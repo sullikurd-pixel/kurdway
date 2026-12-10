@@ -183,6 +183,14 @@ def main():
         ]
     )
 
+    run_check(
+        "Account-bound credential vault",
+        [
+            sys.executable, "-m", "pytest", "-q",
+            "test_passkey_vault.py"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

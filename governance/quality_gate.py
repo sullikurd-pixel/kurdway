@@ -159,6 +159,14 @@ def main():
         ]
     )
 
+    run_check(
+        "Passkey challenge security",
+        [
+            sys.executable, "-m", "pytest", "-q",
+            "test_passkey_challenge.py"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

@@ -126,11 +126,17 @@ jobs:
 
           PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 /tmp/kurdway-browser-lab/bin/python security_tests/integrated_browser_lab.py /tmp/kurdway-passkey-lab/bin/python "$GITHUB_WORKSPACE/security_tests/integrated_browser_verifier.py"
 
+      - name: Passkey service contract and end-to-end security
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$GITHUB_WORKSPACE" timeout 120 /tmp/kurdway-passkey-lab/bin/python security_tests/passkey_service_contract.py
+          PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 /tmp/kurdway-passkey-lab/bin/python security_tests/passkey_service_e2e.py
+
       - name: High severity static security gate
         run: |
           /tmp/fortress-security/bin/python -m bandit \
             -r server.py routing.py platform_preview.py \
-            elevation_profile.py passkey_challenge.py passkey_storage.py passkey_identity.py passkey_vault.py passkey_sessions.py intelligence governance \
+            elevation_profile.py passkey_challenge.py passkey_storage.py passkey_identity.py passkey_vault.py passkey_sessions.py passkey_service.py intelligence governance \
             -lll
 
       - name: Install Gitleaks

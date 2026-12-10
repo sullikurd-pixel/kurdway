@@ -120,6 +120,12 @@ jobs:
 
           PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 /tmp/kurdway-browser-lab/bin/python security_tests/browser_passkey_lab.py /tmp/kurdway-passkey-lab/bin/python "$GITHUB_WORKSPACE/security_tests/verify_browser.py"
 
+      - name: Integrated browser authentication security
+        run: |
+          set -euo pipefail
+
+          PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 /tmp/kurdway-browser-lab/bin/python security_tests/integrated_browser_lab.py /tmp/kurdway-passkey-lab/bin/python "$GITHUB_WORKSPACE/security_tests/integrated_browser_verifier.py"
+
       - name: High severity static security gate
         run: |
           /tmp/fortress-security/bin/python -m bandit \

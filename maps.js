@@ -547,6 +547,76 @@ function kwLiveClear(){
     document.getElementById('kw-live-navigation')?.remove();
 }
 
+function kwCreateElevation(profile){
+    try{
+        const Motor=window.KurdwayElevationNavigation;
+        if(!profile || typeof Motor!=='function')return null;
+        return new Motor(profile);
+    }catch(error){
+        return null;
+    }
+}
+
+function kwElevationRender(panel,result){
+    const phase=kwLiveTrip?.phase;
+    const motor=kwLiveTrip?.elevation?.[phase];
+
+    const labels={
+        en:[
+            'Estimated route elevation',
+            'Remaining ascent',
+            'Remaining descent',
+            'Elevation unavailable',
+            'Source'
+        ],
+        ckb:[
+            'بەرزی خەمڵێنراوی ڕێڕەو',
+            'بەرزبوونەوەی ماوە',
+            'دابەزینی ماوە',
+            'زانیاری بەرزی بەردەست نییە',
+            'سەرچاوە'
+        ],
+        ku:[
+            'Bilindahiya texmînî ya rê',
+            'Hilkişîna mayî',
+            'Daketina mayî',
+            'Agahiyên bilindahiyê tune ne',
+            'Çavkanî'
+        ]
+    };
+
+    const t=labels[by('language').value]||labels.en;
+    const section=document.createElement('section');
+    section.id='kw-live-elevation';
+
+    let value=null;
+
+    try{
+        value=motor?.update(result);
+    }catch(error){
+        value=null;
+    }
+
+    function add(text){
+        const p=document.createElement('p');
+        p.textContent=text;
+        section.append(p);
+    }
+
+    if(value?.status==='available'){
+        add(t[0]+': '+value.elevation_m+' m');
+        add(t[1]+': '+value.remaining_ascent_m+' m');
+        add(t[2]+': '+value.remaining_descent_m+' m');
+        add(t[4]+': '+value.source);
+        section.dataset.status='available';
+    }else{
+        add(t[3]);
+        section.dataset.status='unavailable';
+    }
+
+    panel.append(section);
+}
+
 function kwLiveRender(result){
     if(result.status!=='on_route')kwETAReset();
 
@@ -623,6 +693,7 @@ function kwLiveRender(result){
         progress.setAttribute('aria-label',t[1]);
 
         panel.append(heading,detail,progress);
+        kwElevationRender(panel,result);
 
     }else{
 
@@ -636,7 +707,7 @@ function kwLiveRender(result){
     }
 }
 
-function kwLiveActivate(trip,accessGeometry){
+function kwLiveActivate(trip,accessGeometry,accessProfile=null){
 
     kwLiveClear();
 
@@ -652,6 +723,11 @@ function kwLiveActivate(trip,accessGeometry){
                 access:new Motor(accessGeometry),
                 ascent:new Motor(trip.ascent),
                 return:new Motor(trip.return)
+            },
+            elevation:{
+                access:kwCreateElevation(accessProfile),
+                ascent:null,
+                return:null
             },
             phase:'access',
             received:0

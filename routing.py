@@ -1,6 +1,7 @@
 """Local pedestrian routing; mapped routes are not field-verified or safe by default."""
 import json
 import math
+from elevation_profile import build_elevation_profile
 import os
 from typing import Literal
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
@@ -116,7 +117,7 @@ def normalize_brouter(data, plan):
             "heights":[heights], "instructions":[],
             "endpoint_offsets_m":{"start":round(start_gap),"end":round(end_gap)},
             "source":"Local BRouter / OpenStreetMap",
-            "verification":"unverified", "elevation_profile":None}
+            "verification":"unverified", "elevation_profile":build_elevation_profile(coords)}
 
 BROUTER_PROFILES = {'walking':'hiking-mountain','hiking':'hiking-mountain','cycling':'trekking','mtb':'mtb','running':'hiking-mountain'}
 

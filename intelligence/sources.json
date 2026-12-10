@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "name": "OpenStreetMap Blog",
+      "url": "https://blog.openstreetmap.org/feed/",
+      "approved": true,
+      "category": "technology"
+    },
+    {
+      "name": "MapLibre GL JS Releases",
+      "url": "https://github.com/maplibre/maplibre-gl-js/releases.atom",
+      "approved": true,
+      "category": "technology"
+    },
+    {
+      "name": "BRouter Releases",
+      "url": "https://github.com/abrensch/brouter/releases.atom",
+      "approved": true,
+      "category": "technology"
+    },
+    {
+      "name": "Nature KRD",
+      "url": "https://naturekrd.com/",
+      "approved": false,
+      "category": "nature",
+      "adapter_required": true
+    }
+  ],
+  "policy": {
+    "automatic_publication": false,
+    "require_source_attribution": true,
+    "require_safety_review": true,
+    "allow_private_content": false,
+    "allow_unlicensed_media": false
+  }
+}

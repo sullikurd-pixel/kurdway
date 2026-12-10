@@ -1,0 +1,33 @@
+{
+  "platform": "KurdWay",
+  "founder": "Sulli Kurd",
+  "independent_platform": true,
+  "external_platform_dependency": false,
+  "regions": [
+    "Bakur",
+    "Basur",
+    "Rojava",
+    "Rojhilat"
+  ],
+  "content_categories": [
+    "mountains",
+    "cities",
+    "villages",
+    "waterfalls",
+    "lakes",
+    "rivers",
+    "nature",
+    "heritage",
+    "hiking"
+  ],
+  "collect_photos": true,
+  "collect_geographic_facts": true,
+  "collect_descriptions": true,
+  "automatic_discovery": true,
+  "require_image_license": true,
+  "require_attribution": true,
+  "require_coordinate_validation": true,
+  "require_duplicate_check": true,
+  "automatic_route_verification": false,
+  "technology_monitoring": true
+}

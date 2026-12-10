@@ -7,3 +7,4 @@ httpx>=0.28,<1
 # Preferred Starlette TestClient transport; keep httpx for older clients.
 httpx2
 pytest>=8,<10
+defusedxml==0.7.1

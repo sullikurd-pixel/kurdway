@@ -27,3 +27,15 @@ logs/
 *.osm.pbf
 *.rd5
 *.log
+
+# KurdWay security and local artifacts
+*.backup-*.py
+*.bak
+*.patch
+*.pfx
+*.jks
+.pytest_cache/
+.coverage
+htmlcov/
+/security-reports/
+/quality-reports/

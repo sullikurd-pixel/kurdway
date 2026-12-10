@@ -250,7 +250,7 @@ el('calculateRoute').onclick=async()=>{
                     )<1
                 ){
                     kwNavigation=kwPendingNavigation.motor;
-                    kwLiveActivate(kwPendingNavigation.trip,route.geometry);
+                    kwLiveActivate(kwPendingNavigation.trip,route.geometry,route.elevation_profile);
                     kwRenderNavigation();
                 }
 

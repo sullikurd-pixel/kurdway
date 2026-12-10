@@ -1,0 +1,55 @@
+{
+  "version": "15.2",
+  "regions": [
+    "Bakur",
+    "Basur",
+    "Rojava",
+    "Rojhilat"
+  ],
+  "sources": [
+    {
+      "name": "Nature KRD",
+      "url": "https://naturekrd.com/",
+      "category": "nature",
+      "priority": 1,
+      "status": "rights_review"
+    },
+    {
+      "name": "Kurdistan Biodiversity",
+      "url": "https://www.biodiversity.krd/en",
+      "category": "wildlife",
+      "priority": 1,
+      "status": "rights_review"
+    },
+    {
+      "name": "Kurdistan Chronicle",
+      "url": "https://kurdistanchronicle.com/",
+      "category": "regional_news",
+      "priority": 2,
+      "status": "adapter_pending"
+    },
+    {
+      "name": "Rudaw",
+      "url": "https://www.rudaw.net/english",
+      "category": "regional_news",
+      "priority": 2,
+      "status": "adapter_pending"
+    },
+    {
+      "name": "Visit Kurdistan",
+      "url": "https://www.visitkurdistan.com/mountains-nature/",
+      "category": "tourism",
+      "priority": 2,
+      "status": "rights_review"
+    }
+  ],
+  "policy": {
+    "private_content": false,
+    "automatic_route_verification": false,
+    "automatic_publication": false,
+    "require_attribution": true,
+    "require_geographic_validation": true,
+    "require_rights_validation": true,
+    "require_safety_review": true
+  }
+}

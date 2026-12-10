@@ -151,6 +151,14 @@ def main():
         ]
     )
 
+    run_check(
+        "Fortress policy regression",
+        [
+            sys.executable, "-m", "pytest", "-q",
+            "test_fortress_policy.py"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

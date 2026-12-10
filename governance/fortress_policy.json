@@ -1,0 +1,44 @@
+{
+  "project": "KurdWay",
+  "founder": "Sulli Kurd",
+  "policy_version": "1.0",
+  "development_branch": "feature/v54-hiking-ui",
+  "production_branch": "main",
+  "production_approved": false,
+  "security_requirements": {
+    "private_member_data": true,
+    "private_gps_by_default": true,
+    "sell_personal_data": false,
+    "sponsor_access_to_private_data": false,
+    "least_privilege": true,
+    "secure_defaults": true,
+    "independent_security_audit": true,
+    "tested_disaster_recovery": true
+  },
+  "release_requirements": {
+    "founder_approval_required": true,
+    "automatic_production_deployment": false,
+    "protected_production_branch": true,
+    "force_push_allowed": false,
+    "branch_deletion_allowed": false,
+    "pull_request_required": true,
+    "required_checks": [
+      "KurdWay Development Quality",
+      "KurdWay Security Gate"
+    ],
+    "critical_vulnerabilities_allowed": 0,
+    "high_vulnerabilities_allowed": 0,
+    "unreviewed_security_findings_allowed": false
+  },
+  "robot_permissions": {
+    "discover_public_information": true,
+    "prepare_development_changes": true,
+    "execute_isolated_tests": true,
+    "propose_security_repairs": true,
+    "modify_production_without_approval": false,
+    "access_private_messages": false,
+    "access_passwords": false,
+    "access_private_gps_history": false,
+    "change_own_permissions": false
+  }
+}

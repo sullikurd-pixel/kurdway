@@ -143,6 +143,14 @@ def main():
         ]
     )
 
+    run_check(
+        "Preview access security",
+        [
+            sys.executable, "-m", "pytest", "-q",
+            "test_preview_security.py"
+        ]
+    )
+
     passed = all(r["passed"] for r in results)
 
     report = {

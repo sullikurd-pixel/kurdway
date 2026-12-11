@@ -24,7 +24,13 @@ def test_public_shell_scope_and_private_exclusions():
     worker = (ROOT / "maps-sw.js").read_text()
     shell = worker.split("const SHELL=", 1)[1].split(";", 1)[0]
     paths = json.loads(shell.replace("'", '"'))
-    assert set(paths) == {"/maps", "/maps.css", "/maps.js", "/maps-ui.js", "/places-ui.js", "/route-ui.js", "/maps.webmanifest", "/favicon.svg"}
+    assert set(paths) == {
+        "/maps", "/maps.css", "/maps.js",
+        "/maps-ui.js", "/places-ui.js", "/route-ui.js",
+        "/maps.webmanifest", "/favicon.svg",
+        "/smart-navigation.js", "/live-navigation.js",
+        "/navigation-eta.js", "/elevation-navigation.js"
+    }
     assert not any(p.startswith("/api/") for p in paths)
     assert "credentials:'omit'" in worker
     assert "req.method!=='GET'" in worker

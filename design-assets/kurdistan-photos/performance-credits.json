@@ -1,0 +1,32 @@
+[
+  {
+    "name": "qendil",
+    "title": "qendil-3-w900-h900.jpeg",
+    "author": "KURDSHOP",
+    "source": "https://kurdshop.net/en/geography/1725",
+    "license": "Permission reported by project owner",
+    "license_url": null,
+    "original_sha256": "e16d145d51e701ac94015295cdb29ea1c8e02cb1cc0659d3244b5d563fb66429",
+    "modification": "Resized and compressed; display crop",
+    "files": {
+      "qendil-480.webp": "4af77c45858131bad6b15d705ae966207093d4848433dd12dab51cfd6a7dcf8a",
+      "qendil-960.webp": "b490601a9f0765f15741fe5c2a06b4970bba57468c451bee0f294c26ac499776"
+    },
+    "original_url": "https://kurdshop.net/content/upload/1/root/qendil-3-w900-h900.jpeg"
+  },
+  {
+    "name": "bakur",
+    "title": "Hakkâri Cilo Dağları.jpg",
+    "author": "Candanozgenkrusa",
+    "source": "https://commons.wikimedia.org/wiki/File:Hakk%C3%A2ri_Cilo_Da%C4%9Flar%C4%B1.jpg",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "original_sha256": "11f94ab914b9eea66ecf3fc0cb33e7e825e5da21c212f4aa5017266399327129",
+    "modification": "Resized and compressed; display crop",
+    "files": {
+      "bakur-480.webp": "d01489dbe3d144f2a025cd306f7d3405b0a793446a2bc8c6676049ef1b325673",
+      "bakur-960.webp": "bcb0587e334ee0788abfef2e089603d089f389f1fc31a9764ab63ea32499a099",
+      "bakur.jpg": "f481b15f118bdc64bf70306a61f7cd71aef5a89308e9170024ae17c949684c8f"
+    }
+  }
+]

@@ -1,5 +1,6 @@
 """Static integration checks; real browser storage tests remain mandatory."""
 from pathlib import Path
+import re
 from html.parser import HTMLParser
 
 ROOT = Path(__file__).resolve().parent
@@ -23,7 +24,16 @@ def test_catalogue_separate_from_shell():
     script = (ROOT / "maps.js").read_text()
     worker = (ROOT / "maps-sw.js").read_text()
     assert "kurdway-public-catalogue-v1" in script
-    assert "kurdway-map-shell-v19" in worker
+    cache = re.search(
+        r"const CACHE=['\"]kurdway-map-shell-v([1-9][0-9]*)['\"]",
+        worker
+    )
+    assert cache is not None, "Invalid map shell cache version"
+    assert "kurdway-public-catalogue" not in worker
+    assert "credentials:'omit'" in worker
+    assert "url.origin!==self.location.origin" in worker
+    assert "!SHELL.includes(url.pathname)" in worker
+    assert "req.method!=='GET'" in worker
     assert "/api/geography/peaks" not in worker
     assert "startsWith('kurdway-map-shell-')" in worker
 

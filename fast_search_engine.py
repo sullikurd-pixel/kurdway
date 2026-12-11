@@ -3,6 +3,7 @@
 import sqlite3
 import re
 import logging
+from atlas_names import query_variants
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ def indexed_search(db, q, region, category, language, limit):
 
         expression = " OR ".join(
             '"' + term.replace('"', '""') + '"'
-            for term in dict.fromkeys([needle, alias])
+            for term in dict.fromkeys([*query_variants(needle), *query_variants(alias)])
         )
 
         db.execute("""

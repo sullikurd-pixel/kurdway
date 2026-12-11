@@ -3,7 +3,7 @@
 import sqlite3
 import re
 import logging
-from atlas_names import query_variants
+from atlas_names import query_variants, search_index_text, SEARCH_INDEX_VERSION
 
 logger = logging.getLogger(__name__)
 
@@ -22,11 +22,25 @@ def indexed_search(db, q, region, category, language, limit):
             db, q, region, category, language, limit
         )
 
-    needle = normalized(q.strip())
+    needle = search_index_text(q.strip())
     alias = re.sub(r"([a-z])\1+", r"\1", needle)
 
-    if len(needle) < 3 or len(alias) < 3 or "\x00" in needle:
+    if len(needle) < 3 or "\x00" in needle:
         return legacy()
+
+    # Short folded aliases can only affect legacy matching
+    # when the repeated-letter matching rule is applicable.
+    if (
+        len(alias) < 3
+        and len(needle) >= 5
+        and needle.isascii()
+        and needle.isalpha()
+    ):
+        # Preserve legacy repeated-letter matches by
+        # checking the short alias through LIKE below.
+        short_alias = alias
+    else:
+        short_alias = None
 
     created = []
     own_transaction = not db.in_transaction
@@ -42,6 +56,13 @@ def indexed_search(db, q, region, category, language, limit):
         if state != (0,):
             return legacy()
 
+        version = db.execute(
+            "SELECT version FROM kw_search_version WHERE id=1"
+        ).fetchone()
+
+        if version != (SEARCH_INDEX_VERSION,):
+            return legacy()
+
         db.execute("""
             CREATE TEMP TABLE IF NOT EXISTS kw_candidates(
                 source TEXT,
@@ -54,7 +75,10 @@ def indexed_search(db, q, region, category, language, limit):
 
         expression = " OR ".join(
             '"' + term.replace('"', '""') + '"'
-            for term in dict.fromkeys([*query_variants(needle), *query_variants(alias)])
+            for term in dict.fromkeys(
+                [*query_variants(needle), *query_variants(alias)]
+            )
+            if len(term) >= 3
         )
 
         db.execute("""
@@ -62,6 +86,18 @@ def indexed_search(db, q, region, category, language, limit):
             SELECT source,source_id FROM kw_search_v3
             WHERE kw_search_v3 MATCH ?
         """, (expression,))
+
+        if short_alias:
+            # The aliases column contains normalized words.
+            # Match complete words, not arbitrary substrings.
+            db.execute("""
+                INSERT OR IGNORE INTO kw_candidates
+                SELECT source,source_id FROM kw_search_v3
+                WHERE instr(
+                    char(10) || aliases || char(10),
+                    char(10) || ? || char(10)
+                ) > 0
+            """, (short_alias,))
 
         for table, kind in TABLES:
 
@@ -71,6 +107,11 @@ def indexed_search(db, q, region, category, language, limit):
                 WHERE {kind}=?
                 OR replace({kind},'_',' ')=?
             """, (table, needle, needle))
+
+        if not db.execute(
+            "SELECT 1 FROM kw_candidates LIMIT 1"
+        ).fetchone():
+            return []
 
         for table, _ in TABLES:
 

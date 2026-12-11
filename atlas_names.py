@@ -31,8 +31,16 @@ def display_name(tags, language, fallback):
 
 
 def kurdish_query(value):
+    """Normalize keyboard variants for matching only."""
+    value = unicodedata.normalize("NFC", value)
+
     return value.translate(str.maketrans({
-        "ھ": "ه"
+        "ھ": "ه",
+        "ك": "ک",
+        "ي": "ی",
+        "\u0640": None,
+        "\u200c": None,
+        "\u200d": None
     }))
 
 
@@ -51,3 +59,17 @@ def category_rank(query, category, rank):
         return -1
 
     return rank
+
+
+SEARCH_INDEX_VERSION = 5
+
+
+def search_index_text(value):
+    """Canonical representation for indexed matching."""
+    folded = "".join(
+        c for c in unicodedata.normalize(
+            "NFKD", value.casefold()
+        )
+        if not unicodedata.combining(c)
+    )
+    return kurdish_query(folded)

@@ -4,7 +4,7 @@ import json
 import re
 from contextlib import closing
 from database import connect
-from geographic_search import normalized
+from atlas_names import search_index_text, SEARCH_INDEX_VERSION
 from time import perf_counter
 
 TABLES = [
@@ -65,7 +65,7 @@ def rebuild():
                         tags = {}
 
                     names = [
-                        normalized(v)
+                        search_index_text(v)
                         for k, v in tags.items()
                         if (
                             k == "name"
@@ -141,6 +141,28 @@ def rebuild():
                 UPDATE kw_search_state
                 SET dirty=0 WHERE id=1
             """)
+
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS kw_search_version(
+                    id INTEGER PRIMARY KEY,
+                    version INTEGER NOT NULL
+                )
+            """)
+
+            db.execute(
+                "INSERT OR REPLACE INTO kw_search_version "
+                "VALUES (1,?)",
+                (SEARCH_INDEX_VERSION,)
+            )
+
+            from atlas_candidate_index import build
+
+            candidate_terms = build(db)
+
+            print(
+                "CANDIDATE TERMS INDEXED:",
+                candidate_terms
+            )
 
             db.commit()
 

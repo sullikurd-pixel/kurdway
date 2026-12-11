@@ -18,6 +18,43 @@ TABLES = (
     "public_geo_expansion"
 )
 
+CREATE_VIEWS = {
+    "geographic_peaks": """
+        CREATE TEMP VIEW geographic_peaks AS
+        SELECT original.*
+        FROM kw_fuzzy_candidates AS candidate
+        JOIN main.geographic_peaks AS original
+            ON original.rowid = candidate.source_id
+        WHERE candidate.source = 'geographic_peaks'
+    """,
+    "geographic_places": """
+        CREATE TEMP VIEW geographic_places AS
+        SELECT original.*
+        FROM kw_fuzzy_candidates AS candidate
+        JOIN main.geographic_places AS original
+            ON original.rowid = candidate.source_id
+        WHERE candidate.source = 'geographic_places'
+    """,
+    "public_geo_expansion": """
+        CREATE TEMP VIEW public_geo_expansion AS
+        SELECT original.*
+        FROM kw_fuzzy_candidates AS candidate
+        JOIN main.public_geo_expansion AS original
+            ON original.rowid = candidate.source_id
+        WHERE candidate.source = 'public_geo_expansion'
+    """
+}
+
+DROP_VIEWS = {
+    "geographic_peaks":
+        "DROP VIEW IF EXISTS temp.geographic_peaks",
+    "geographic_places":
+        "DROP VIEW IF EXISTS temp.geographic_places",
+    "public_geo_expansion":
+        "DROP VIEW IF EXISTS temp.public_geo_expansion"
+}
+
+
 
 def indexed_fuzzy(db, q, region, category, language, limit):
     from geographic_search import search_rows
@@ -83,14 +120,7 @@ def indexed_fuzzy(db, q, region, category, language, limit):
 
         for table in TABLES:
 
-            db.execute(f"""
-                CREATE TEMP VIEW {table} AS
-                SELECT original.*
-                FROM kw_fuzzy_candidates AS candidate
-                JOIN main.{table} AS original
-                    ON original.rowid = candidate.source_id
-                WHERE candidate.source = '{table}'
-            """)
+            db.execute(CREATE_VIEWS[table])
 
             created.append(table)
 
@@ -107,7 +137,7 @@ def indexed_fuzzy(db, q, region, category, language, limit):
 
         for table in reversed(created):
             db.execute(
-                f"DROP VIEW IF EXISTS temp.{table}"
+                DROP_VIEWS[table]
             )
 
         created.clear()
@@ -118,7 +148,7 @@ def indexed_fuzzy(db, q, region, category, language, limit):
 
         for table in reversed(created):
             db.execute(
-                f"DROP VIEW IF EXISTS temp.{table}"
+                DROP_VIEWS[table]
             )
 
         if own_transaction and db.in_transaction:

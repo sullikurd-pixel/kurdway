@@ -116,14 +116,29 @@ def build(db):
 
     known = {}
 
-    for table, category, field in TABLES:
+    queries = (
+        (
+            "geographic_peaks",
+            "SELECT rowid,region,'mountain',tags "
+            "FROM geographic_peaks"
+        ),
+        (
+            "geographic_places",
+            "SELECT rowid,region,kind,names "
+            "FROM geographic_places"
+        ),
+        (
+            "public_geo_expansion",
+            "SELECT rowid,region,category,tags "
+            "FROM public_geo_expansion"
+        )
+    )
+
+    for table, sql in queries:
 
         count = 0
 
-        for rid, region, kind, raw in db.execute(
-            f"SELECT rowid,region,{category},{field} "
-            f"FROM {table}"
-        ):
+        for rid, region, kind, raw in db.execute(sql):
 
             words = set()
 
@@ -189,9 +204,7 @@ def candidates(db, query, region="all", category="all"):
     if not keys:
         return []
 
-    placeholders = ",".join("?" for _ in keys)
-
-    sql = f"""
+    sql = """
         SELECT DISTINCT
             obj.source,
             obj.source_id,
@@ -201,13 +214,15 @@ def candidates(db, query, region="all", category="all"):
             ON term.id = keys.term_id
         JOIN kw_typo_objects AS obj
             ON obj.term_id = term.id
-        WHERE keys.signature IN ({placeholders})
+        WHERE keys.signature IN (
+            SELECT value FROM json_each(?)
+        )
           AND (? = 'all' OR obj.region = ?)
           AND (? = 'all' OR obj.category = ?)
     """
 
     params = (
-        *sorted(keys),
+        json.dumps(sorted(keys)),
         region, region,
         category, category
     )

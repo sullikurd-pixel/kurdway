@@ -154,6 +154,18 @@ jobs:
             elevation_profile.py passkey_challenge.py passkey_storage.py passkey_identity.py passkey_vault.py passkey_sessions.py passkey_service.py registration_authorization.py shared_challenge.py account_security_epoch.py member_registration_guard.py intelligence governance \
             -lll
 
+      - name: Atlas geographic security gate
+        run: |
+          set -euo pipefail
+
+          /tmp/fortress-security/bin/python -m bandit \
+            atlas_*.py -ll
+
+      - name: Atlas geographic regression tests
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$GITHUB_WORKSPACE" timeout 300 python -m pytest -q test_atlas_*.py
+
       - name: Install Gitleaks
         run: |
           set -euo pipefail

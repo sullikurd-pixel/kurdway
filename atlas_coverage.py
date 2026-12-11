@@ -21,17 +21,26 @@ def coverage_summary(db):
         for code, name in REGIONS.items()
     }
 
-    tables = (
-        ("geographic_peaks", "mountains"),
-        ("geographic_places", "settlements"),
-        ("public_geo_expansion", "other_objects")
+    queries = (
+        (
+            "mountains",
+            "SELECT region, COUNT(*) "
+            "FROM geographic_peaks GROUP BY region"
+        ),
+        (
+            "settlements",
+            "SELECT region, COUNT(*) "
+            "FROM geographic_places GROUP BY region"
+        ),
+        (
+            "other_objects",
+            "SELECT region, COUNT(*) "
+            "FROM public_geo_expansion GROUP BY region"
+        )
     )
 
-    for table, field in tables:
-        for region, count in db.execute(
-            f"SELECT region, COUNT(*) FROM {table} "
-            "GROUP BY region"
-        ):
+    for field, sql in queries:
+        for region, count in db.execute(sql):
             if region in regions:
                 regions[region][field] = count
 

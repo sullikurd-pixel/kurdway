@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "status": "draft",
+  "linguistic_review_completed": false,
+  "public_release_approved": false,
+  "locales": {
+    "en": "ltr",
+    "ckb": "rtl",
+    "kmr": "ltr"
+  },
+  "terms": {
+    "terrain.mountain": {
+      "en": "Mountain",
+      "ckb": "چیا",
+      "kmr": "Çiya"
+    },
+    "terrain.peak": {
+      "en": "Mountain peak",
+      "ckb": "لووتکە",
+      "kmr": "Lûtke"
+    },
+    "terrain.valley": {
+      "en": "Valley",
+      "ckb": "دۆڵ",
+      "kmr": "Gelî"
+    },
+    "place.village": {
+      "en": "Village",
+      "ckb": "گوند",
+      "kmr": "Gund"
+    },
+    "place.city": {
+      "en": "City",
+      "ckb": "شار",
+      "kmr": "Bajar"
+    },
+    "nature.river": {
+      "en": "River",
+      "ckb": "ڕووبار",
+      "kmr": "Çem"
+    },
+    "nature.lake": {
+      "en": "Lake",
+      "ckb": "دەریاچە",
+      "kmr": "Gol"
+    },
+    "nature.forest": {
+      "en": "Forest",
+      "ckb": "دارستان",
+      "kmr": "Daristan"
+    },
+    "nature.waterfall": {
+      "en": "Waterfall",
+      "ckb": "تاڤگە",
+      "kmr": "Şelale"
+    },
+    "nature.spring": {
+      "en": "Spring",
+      "ckb": "کانی",
+      "kmr": "Kanî"
+    },
+    "nature.water": {
+      "en": "Water",
+      "ckb": "ئاو",
+      "kmr": "Av"
+    },
+    "nature.snow": {
+      "en": "Snow",
+      "ckb": "بەفر",
+      "kmr": "Berf"
+    },
+    "nature.sun": {
+      "en": "Sun",
+      "ckb": "خۆر",
+      "kmr": "Roj"
+    },
+    "nature.moon": {
+      "en": "Moon",
+      "ckb": "مانگ",
+      "kmr": "Heyv"
+    },
+    "nature.rain": {
+      "en": "Rain",
+      "ckb": "باران",
+      "kmr": "Baran"
+    },
+    "nature.wind": {
+      "en": "Wind",
+      "ckb": "با",
+      "kmr": "Ba"
+    },
+    "nature.stone": {
+      "en": "Stone",
+      "ckb": "بەرد",
+      "kmr": "Kevir"
+    },
+    "nature.tree": {
+      "en": "Tree",
+      "ckb": "دار",
+      "kmr": "Dar"
+    },
+    "route.road": {
+      "en": "Road",
+      "ckb": "ڕێگا",
+      "kmr": "Rê"
+    },
+    "route.bridge": {
+      "en": "Bridge",
+      "ckb": "پرد",
+      "kmr": "Pir"
+    },
+    "direction.north": {
+      "en": "North",
+      "ckb": "باکوور",
+      "kmr": "Bakur"
+    },
+    "direction.south": {
+      "en": "South",
+      "ckb": "باشوور",
+      "kmr": "Başûr"
+    },
+    "direction.east": {
+      "en": "East",
+      "ckb": "ڕۆژهەڵات",
+      "kmr": "Rojhilat"
+    },
+    "direction.west": {
+      "en": "West",
+      "ckb": "ڕۆژئاوا",
+      "kmr": "Rojava"
+    },
+    "ui.home": {
+      "en": "Home",
+      "ckb": "سەرەکی",
+      "kmr": "Destpêk"
+    },
+    "ui.map": {
+      "en": "Map",
+      "ckb": "نەخشە",
+      "kmr": "Nexşe"
+    },
+    "ui.search": {
+      "en": "Search",
+      "ckb": "گەڕان",
+      "kmr": "Lêgerîn"
+    },
+    "ui.settings": {
+      "en": "Settings",
+      "ckb": "ڕێکخستنەکان",
+      "kmr": "Mîheng"
+    },
+    "ui.language": {
+      "en": "Language",
+      "ckb": "زمان",
+      "kmr": "Ziman"
+    },
+    "ui.photo": {
+      "en": "Photo",
+      "ckb": "وێنە",
+      "kmr": "Wêne"
+    },
+    "ui.name": {
+      "en": "Name",
+      "ckb": "ناو",
+      "kmr": "Nav"
+    },
+    "ui.yes": {
+      "en": "Yes",
+      "ckb": "بەڵێ",
+      "kmr": "Erê"
+    },
+    "ui.no": {
+      "en": "No",
+      "ckb": "نەخێر",
+      "kmr": "Na"
+    },
+    "culture.history": {
+      "en": "History",
+      "ckb": "مێژوو",
+      "kmr": "Dîrok"
+    },
+    "culture.language": {
+      "en": "Language",
+      "ckb": "زمان",
+      "kmr": "Ziman"
+    },
+    "culture.song": {
+      "en": "Song",
+      "ckb": "گۆرانی",
+      "kmr": "Stran"
+    }
+  }
+}

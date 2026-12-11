@@ -83,6 +83,111 @@ def places(request:Request, region:str, limit:int=Query(500,ge=1,le=1000), after
             "coverage":"Incomplete source observations; regional labels require geographic review."}
 
 
+
+
+def viewport_rows(db, west, south, east, north,
+                  region="all", limit=500):
+
+    if not all(math.isfinite(v) for v in
+               (west, south, east, north)):
+        raise ValueError("Invalid bounds")
+
+    if not (
+        -180 <= west < east <= 180
+        and -90 <= south < north <= 90
+        and east-west <= 2
+        and north-south <= 2
+    ):
+        raise ValueError("Zoom closer")
+
+    if region not in {"all", *REGIONS}:
+        raise ValueError("Invalid region")
+
+    if not 1 <= limit <= 1000:
+        raise ValueError("Invalid limit")
+
+    rows = db.execute("""
+        SELECT region, osm_id, latitude, longitude,
+               kind, names, fetched_at
+        FROM geographic_places
+        WHERE longitude BETWEEN ? AND ?
+          AND latitude BETWEEN ? AND ?
+          AND (? = 'all' OR region = ?)
+        ORDER BY
+            CASE kind
+                WHEN 'city' THEN 0
+                WHEN 'town' THEN 1
+                WHEN 'village' THEN 2
+                ELSE 3
+            END,
+            osm_id, region
+        LIMIT ?
+    """, (west, east, south, north,
+          region, region, limit+1)).fetchall()
+
+    features = []
+
+    for r, i, lat, lon, kind, raw, ts in rows[:limit]:
+
+        names = json.loads(raw)
+
+        features.append({
+            "type": "Feature",
+            "id": f"osm:node:{i}",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [lon, lat]
+            },
+            "properties": {
+                **names,
+                "region": r,
+                "kind": kind,
+                "source": "OpenStreetMap",
+                "source_url":
+                    f"https://www.openstreetmap.org/node/{i}",
+                "verification": "unverified",
+                "navigation_verified": False,
+                "position_type": "mapped_point",
+                "fetched_at": ts
+            }
+        })
+
+    return {
+        "type": "FeatureCollection",
+        "features": features,
+        "truncated": len(rows) > limit,
+        "attribution":
+            "OpenStreetMap contributors (ODbL)",
+        "coverage_complete": False,
+        "navigation_verified": False
+    }
+
+
+@router.get("/api/geography/places/viewport")
+def places_viewport(
+    request: Request,
+    west: float,
+    south: float,
+    east: float,
+    north: float,
+    region: str = "all",
+    limit: int = Query(500, ge=1, le=1000)
+):
+    if not request.client or request.client.host not in (
+        "127.0.0.1", "::1"
+    ):
+        raise HTTPException(403)
+
+    try:
+        with closing(connect()) as db:
+            return viewport_rows(
+                db, west, south, east, north,
+                region, limit
+            )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
 def import_file(path, region):
     """Import an explicitly supplied OSM Overpass JSON extract; no network or private data."""
     with open(path, "rb") as source:

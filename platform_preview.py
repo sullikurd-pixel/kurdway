@@ -11,7 +11,7 @@ PUBLIC=frozenset({'/photo-credits','/outdoor-image/qendil-480.webp','/outdoor-im
                  "/favicon.ico","/favicon.svg","/style.css","/app.js","/ui.js",
                  "/maps.css","/maps.js","/maps-ui.js","/places-ui.js","/route-ui.js","/smart-navigation.js","/live-navigation.js","/navigation-eta.js","/elevation-navigation.js",
                  "/maps.webmanifest","/maps-sw.js","/api/health","/api/geography/peaks",
-                 "/api/geography/places","/api/geography/search","/api/geography/coverage", "/api/trails/status","/api/weather",
+                 "/api/geography/places","/api/geography/places/viewport","/api/geography/atlas-coverage","/api/geography/search","/api/geography/coverage", "/api/trails/status","/api/weather",
                  "/outdoor-photo/iq","/outdoor-photo/ir","/outdoor-photo/sy","/outdoor-photo/tr"})
 def preview_allowed(method,path):
     return method in {"GET","HEAD"} and path in PUBLIC

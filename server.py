@@ -126,6 +126,29 @@ def robots():
     from fastapi.responses import PlainTextResponse
     return PlainTextResponse("User-agent: *\nDisallow: /\n",headers={"Cache-Control":"no-store"})
 
+
+@app.get("/photo-credits")
+def photo_credits():
+    path = ROOT / "photo-credits.html"
+    if not path.is_file() or path.is_symlink():
+        raise HTTPException(status_code=404)
+    return FileResponse(
+        path,
+        media_type="text/html",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Content-Type-Options": "nosniff",
+            "X-Robots-Tag": "noindex, nofollow",
+            "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy":
+                "default-src 'none'; "
+                "style-src 'unsafe-inline'; "
+                "base-uri 'none'; "
+                "frame-ancestors 'none'; "
+                "form-action 'none'"
+        }
+    )
+
 @app.get("/{name}")
 def asset(name: str):
     if name not in {"index.html", "style.css", "app.js", "ui.js", "favicon.svg", "admin.css", "admin.js", "account.js", "customer.css", "customer-language.js", "community.js", "community.css", "media-studio.js", "media-studio.css", "offline-routes.js", "offline-routes.css", "offline-routes-sw.js", "map-expansion.js", "maps.html", "maps.css", "maps.js", "maps-ui.js", "maps.webmanifest", "maps-sw.js", "places-ui.js", "route-ui.js", "smart-navigation.js", "live-navigation.js", "navigation-eta.js", "elevation-navigation.js"}:

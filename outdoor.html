@@ -478,4 +478,10 @@ function showTracks(f,url){
 const nav=document.querySelector('.bottom'),art=mk('img');art.className='kw-nav-art';art.alt='';nav.prepend(art);function updateNavArt(){const explore=location.hash==='#explore';art.src='/figma-ui/'+(explore?'explore-nav':'home-nav')+'.svg';nav.classList.toggle('kw-original-nav',location.hash===''||location.hash==='#home'||explore)}art.onerror=()=>nav.classList.remove('kw-original-nav');window.addEventListener('hashchange',updateNavArt);updateNavArt();
 const searchPanel=by('query').closest('.panel');searchPanel.classList.add('kw-search-first');by('regions').before(searchPanel);const oldExplore=by('explore');if(oldExplore)oldExplore.hidden=true;
 
-</script></body></html>
+</script>
+<footer style="text-align:center;padding:16px">
+  <a href="/photo-credits">
+    Photo Credits &amp; Sources
+  </a>
+</footer>
+</body></html>

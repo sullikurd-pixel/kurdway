@@ -1,0 +1,128 @@
+{
+  "project": "KurdWay",
+  "founder": "Sulli Kurd",
+  "version": 1,
+  "updated": "2026-12-11T12:16:12.906272+00:00",
+  "images": [
+    {
+      "region": "qendil",
+      "title": "qendil-3-w900-h900.jpeg",
+      "author": "KURDSHOP",
+      "source": "https://kurdshop.net/en/geography/1725",
+      "license": "Permission reported by project owner",
+      "license_url": null,
+      "distribution_status": "permission_scope_pending",
+      "modification": "Resized and compressed to WebP",
+      "files": [
+        {
+          "file": "qendil-480.webp",
+          "sha256": "4af77c45858131bad6b15d705ae966207093d4848433dd12dab51cfd6a7dcf8a",
+          "bytes": 22396,
+          "previous_hash_verified": true
+        },
+        {
+          "file": "qendil-960.webp",
+          "sha256": "b490601a9f0765f15741fe5c2a06b4970bba57468c451bee0f294c26ac499776",
+          "bytes": 67668,
+          "previous_hash_verified": true
+        }
+      ]
+    },
+    {
+      "region": "bakur",
+      "title": "Hakkâri Cilo Dağları.jpg",
+      "author": "Candanozgenkrusa",
+      "source": "https://commons.wikimedia.org/wiki/File:Hakk%C3%A2ri_Cilo_Da%C4%9Flar%C4%B1.jpg",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "distribution_status": "recorded_license_review_required",
+      "modification": "Resized and compressed to WebP",
+      "files": [
+        {
+          "file": "bakur-480.webp",
+          "sha256": "d01489dbe3d144f2a025cd306f7d3405b0a793446a2bc8c6676049ef1b325673",
+          "bytes": 18704,
+          "previous_hash_verified": true
+        },
+        {
+          "file": "bakur-960.webp",
+          "sha256": "bcb0587e334ee0788abfef2e089603d089f389f1fc31a9764ab63ea32499a099",
+          "bytes": 71552,
+          "previous_hash_verified": true
+        }
+      ]
+    },
+    {
+      "region": "basur",
+      "title": "Kharand Valley between Rawanduz and Soran 2.jpg",
+      "author": "Leviclancy",
+      "source": "https://commons.wikimedia.org/wiki/File:Kharand_Valley_between_Rawanduz_and_Soran_2.jpg",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "distribution_status": "recorded_license_review_required",
+      "modification": "Resized and compressed to WebP",
+      "files": [
+        {
+          "file": "basur-480.webp",
+          "sha256": "54d47b8486bc183a1f8998e22c08b06df20dbe2eae5498f624a05ad2132694de",
+          "bytes": 33998,
+          "previous_hash_verified": false
+        },
+        {
+          "file": "basur-960.webp",
+          "sha256": "a43d8ac93484651a3686bf12449039dd9b8a486a6bf0ec084d0f14f536b51826",
+          "bytes": 122710,
+          "previous_hash_verified": false
+        }
+      ]
+    },
+    {
+      "region": "rojhilat",
+      "title": "A typical landscape of the Hawraman region, Kurdistan.jpg",
+      "author": "Adnan Moradi",
+      "source": "https://commons.wikimedia.org/wiki/File:A_typical_landscape_of_the_Hawraman_region,_Kurdistan.jpg",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "distribution_status": "recorded_license_review_required",
+      "modification": "Resized and compressed to WebP",
+      "files": [
+        {
+          "file": "rojhilat-480.webp",
+          "sha256": "ad1bd0fbfc56167ac065ef9524c03a658bec3f6a142f3b46259efd748909f05c",
+          "bytes": 20202,
+          "previous_hash_verified": false
+        },
+        {
+          "file": "rojhilat-960.webp",
+          "sha256": "bbccc5092e12000d23e52db8fd6e54ba35a35d71806dcc0e188634b6f2a053d7",
+          "bytes": 77148,
+          "previous_hash_verified": false
+        }
+      ]
+    },
+    {
+      "region": "rojava",
+      "title": "تلال جبل حلب.JPG",
+      "author": "عمرو بن كلثوم",
+      "source": "https://commons.wikimedia.org/wiki/File:تلال_جبل_حلب.JPG",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "distribution_status": "recorded_license_review_required",
+      "modification": "Resized and compressed to WebP",
+      "files": [
+        {
+          "file": "rojava-480.webp",
+          "sha256": "95d6e266922bd99d72606498fdc8abe671e963c5fbbe8160fe03ac5c3c8179d4",
+          "bytes": 34466,
+          "previous_hash_verified": false
+        },
+        {
+          "file": "rojava-960.webp",
+          "sha256": "e0ad4c03741a1a90b583209dde127a0429609cae82023a106e4d9171f3790552",
+          "bytes": 133076,
+          "previous_hash_verified": false
+        }
+      ]
+    }
+  ]
+}

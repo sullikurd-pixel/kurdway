@@ -422,7 +422,28 @@ panel.append(mk('h2','Services'));const services=mk('div');services.className='d
 const stats=mk('div');stats.className='stats';for(const [label,value] of [['Elevation',p.ele?String(p.ele)+' (OSM)':'Not documented'],['Coordinates',c[1].toFixed(5)+', '+c[0].toFixed(5)]]){const d=mk('div');d.append(mk('small',label),mk('strong',value));stats.append(d)}panel.append(stats);
 if(['node','way','relation'].includes(p.osm_type)&&/^\d+$/.test(String(p.osm_id))){const source=mk('a','OpenStreetMap source');source.href='https://www.openstreetmap.org/'+p.osm_type+'/'+p.osm_id;panel.append(source)}
 by('kwTracksNav').onclick=e=>{e.preventDefault();showTracks(f,mapURL)};location.hash='destination';selectScreen();}
-async function lookup(q,signal){const params=new URLSearchParams({q,region:by('region').value,category:by('category').value,limit:'30'});const r=await fetch('/api/geography/search?'+params,{signal,cache:'no-store'});if(r.ok)return r.json();if(r.status!==404)throw Error('Search unavailable');const cat=by('category').value,region=by('region').value;if(!['all','mountain'].includes(cat))return {type:'FeatureCollection',features:[],limited:true};const res=await fetch('/api/geography/peaks',{signal,cache:'no-store'});if(!res.ok)throw Error();const data=await res.json();if(data.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error();const term=q.toLocaleLowerCase();return {type:'FeatureCollection',limited:true,features:data.features.filter(f=>{const p=f.properties||{};return (region==='all'||p.region===region)&&(term==='mountain'||Object.entries(p).some(([k,v])=>k.startsWith('name')&&String(v).toLocaleLowerCase().includes(term)))}).slice(0,30).map(f=>({...f,properties:{...f.properties,name:f.properties.name||f.properties['name:en']||f.properties['name:ckb']||f.properties['name:ku']||'Unnamed peak',category:'mountain',osm_type:'node'}}))};}
+
+function atlasOutdoorSearchLanguage(){
+
+    let lang = document.documentElement.lang || "en";
+
+    try {
+        lang = localStorage.getItem(
+            "kurdway-language"
+        ) || lang;
+    } catch(e) {}
+
+    lang = String(lang).toLowerCase();
+
+    if(lang === "ku") return "kmr";
+
+    return [
+        "en", "ckb", "kmr",
+        "fa", "ar", "tr"
+    ].includes(lang) ? lang : "en";
+}
+
+async function lookup(q,signal){const params=new URLSearchParams({q,region:by('region').value,category:by('category').value,language:atlasOutdoorSearchLanguage(),limit:'30'});const r=await fetch('/api/geography/search?'+params,{signal,cache:'no-store'});if(r.ok)return r.json();if(r.status!==404)throw Error('Search unavailable');const cat=by('category').value,region=by('region').value;if(!['all','mountain'].includes(cat))return {type:'FeatureCollection',features:[],limited:true};const res=await fetch('/api/geography/peaks',{signal,cache:'no-store'});if(!res.ok)throw Error();const data=await res.json();if(data.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error();const term=q.toLocaleLowerCase();return {type:'FeatureCollection',limited:true,features:data.features.filter(f=>{const p=f.properties||{};return (region==='all'||p.region===region)&&(term==='mountain'||Object.entries(p).some(([k,v])=>k.startsWith('name')&&String(v).toLocaleLowerCase().includes(term)))}).slice(0,30).map(f=>({...f,properties:{...f.properties,name:f.properties.name||f.properties['name:en']||f.properties['name:ckb']||f.properties['name:ku']||'Unnamed peak',category:'mountain',osm_type:'node'}}))};}
 
 function schedule(){clearTimeout(timer);if(controller)controller.abort();const n=++seq;by('results').replaceChildren();by('profile').hidden=true;const q=by('query').value.trim()||(by('category').value==='all'?'':by('category').value);if(q.length<2){by('status').textContent='Search by name or select a category.';return}by('status').textContent='Searching local database…';timer=setTimeout(async()=>{controller=new AbortController();try{const d=await lookup(q,controller.signal);if(n!==seq)return;if(d.type!=='FeatureCollection'||!Array.isArray(d.features))throw Error('Invalid response');const rows=d.features;by('status').textContent=(rows.length?rows.length+' mapped results · unverified':'No matching locations')+(d.limited?' · Cloud peak catalogue only':'');for(const f of rows){const c=f.geometry?.coordinates,p=f.properties;if(!p||!Array.isArray(c)||c.length!==2||!c.every(Number.isFinite)||Math.abs(c[0])>180||Math.abs(c[1])>90||typeof p.name!=='string'||!['iq','ir','tr','sy'].includes(p.region))continue;const b=mk('button');b.type='button';b.className='result';const t=mk('span');t.append(mk('strong',p.name),mk('small',p.category+' · '+p.region.toUpperCase()));b.append(t,mk('span','→'));b.onclick=()=>show(f);by('results').append(b)}}catch(e){if(n===seq&&e.name!=='AbortError')by('status').textContent='Local search unavailable. Open the map to use existing search.'}},300)}by('query').addEventListener('input',schedule);by('region').addEventListener('change',schedule);by('category').addEventListener('change',schedule);
 

@@ -11,23 +11,12 @@ def has_latin(value):
 
 
 def display_name(tags, language, fallback):
-    keys = ["name:" + language]
+    """Source-preserving display names with legacy API."""
+    from atlas_smart_names import smart_display_name
 
-    if language == "kmr":
-        value = tags.get("name:ku")
-
-        if isinstance(value, str) and has_latin(value):
-            keys.append("name:ku")
-
-    keys.append("name")
-
-    for key in keys:
-        value = tags.get(key)
-
-        if isinstance(value, str) and value.strip():
-            return value
-
-    return fallback
+    return smart_display_name(
+        tags, language, fallback
+    )
 
 
 def kurdish_query(value):

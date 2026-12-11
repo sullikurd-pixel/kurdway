@@ -2,6 +2,7 @@
 import json,unicodedata,re,sqlite3
 from atlas_result_quality import unique_ranked
 from atlas_names import display_name, kurdish_query, category_rank
+from atlas_name_quality import search_name_metadata, category_name_priority
 def norm(s):
     return "".join(c for c in unicodedata.normalize("NFKD",s.casefold()) if not unicodedata.combining(c))
 
@@ -19,7 +20,7 @@ def atlas_rank_key(item):
         "hamlet": 3
     }.get(category, 5)
 
-    return rank, priority, label, identity
+    return rank, category_name_priority(rank,category,label), priority, label, identity
 
 def expanded_ranked(db,q,region,category,language,limit,*,fuzzy=False):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='public_geo_expansion'").fetchone():return []
@@ -43,10 +44,12 @@ def expanded_ranked(db,q,region,category,language,limit,*,fuzzy=False):
                 if approximate is None:
                     continue
                 rank=approximate
-            label=display_name(tags,language,names[0] if names else k.replace("_"," "))
+            metadata=search_name_metadata(tags,language,names[0] if names else k.replace("_"," "))
+            label=metadata['name']
             rank=category_rank(needle,k,rank)
             g=json.loads(geo);p=g["coordinates"]
             while isinstance(p[0],list):p=p[0]
             props={"name":label,"region":r,"category":k,"osm_type":t,"osm_id":str(i),"source":"OpenStreetMap","source_url":f"https://www.openstreetmap.org/{t}/{i}","verification":"unverified","navigation_verified":False,"position_type":"mapped_point" if group=="attractions" else "geometry_reference"}
+            props.update(metadata)
             yield (rank,label.casefold(),str(i),{"type":"Feature","id":f"{r}:{t}:{i}:{group}","geometry":{"type":"Point","coordinates":p},"properties":props})
     return unique_ranked(records(), atlas_rank_key, limit)

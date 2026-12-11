@@ -3,26 +3,7 @@ const el=id=>document.getElementById(id);
 const labels={en:["Cities and villages","Load settlements","Loading…","No matching imported places","Showing up to 100 matches; catalogue may be incomplete","Unable to load settlements"],ckb:["شار و گوندەکان","بارکردنی شوێنەکان","بار دەکرێت…","هیچ شوێنێک نەدۆزرایەوە","تا ١٠٠ ئەنجام؛ داتاکان لەوانەیە تەواو نەبن","بارکردن سەرکەوتوو نەبوو"],ku:["Bajar û gund","Cihan bar bike","Tê barkirin…","Cih nehat dîtin","Herî zêde 100 encam; katalog dibe ku ne temam be","Barkirin bi ser neket"]};
 
 function atlasPlaceName(p,lang){
- const valid=v=>typeof v==="string"&&v.trim();
- const keys=lang==="ku"||lang==="kmr"
-   ? ["name:kmr","name:ku"]
-   : ["name:"+lang];
-
- for(const k of keys){
-   const v=p[k];
-   if(valid(v)){
-     if(k==="name:ku"&&(lang==="ku"||lang==="kmr")
-        &&!/\p{Script=Latin}/u.test(v))continue;
-     return v;
-   }
- }
-
- for(const k of ["name","name:en","name:ckb",
-   "name:ku","name:kmr","alt_name"]){
-   if(valid(p[k]))return p[k];
- }
-
- return "OSM";
+ return globalThis.kurdwayAtlasName.label(p,lang,"OSM");
 }
 
 let records=[],loaded=false,generation=0;

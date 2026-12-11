@@ -2,6 +2,7 @@
 """Search existing public OSM mountain and settlement observations."""
 import json,unicodedata,math
 from atlas_names import display_name, kurdish_query, category_rank
+from atlas_name_quality import search_name_metadata
 from contextlib import closing
 from fastapi import APIRouter,Request,Query,HTTPException
 from database import connect
@@ -45,10 +46,12 @@ def search_rows(db,q,region,category,language,limit,*,fuzzy=False):
                 if approximate is None:
                     continue
                 rank=approximate
-            name=display_name(tags,language,names[0])
+            metadata=search_name_metadata(tags,language,names[0])
+            name=metadata['name']
             rank=category_rank(needle,kind,rank)
             if not isinstance(name,str):name=names[0]
             p={"name":name,"region":r,"category":kind,"osm_type":"node","osm_id":str(i),"verification":"unverified","navigation_verified":False,"position_type":"mapped_point","source":"OpenStreetMap","source_url":f"https://www.openstreetmap.org/node/{i}"}
+            p.update(metadata)
             if isinstance(tags.get("ele"),str):p["ele"]=tags["ele"]
             matches.append((rank,name.casefold(),str(i),{"type":"Feature","id":f"{r}:{kind}:{i}","geometry":{"type":"Point","coordinates":[lon,lat]},"properties":p}))
     matches.extend(expanded_ranked(

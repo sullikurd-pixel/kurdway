@@ -1,4 +1,148 @@
 'use strict';
+
+/* KURDWAY SMART NAME ENGINE V18.8B1 BEGIN */
+globalThis.kurdwayAtlasName = (() => {
+    "use strict";
+
+    const supported = new Set([
+        "en", "ckb", "kmr", "ku",
+        "fa", "ar", "tr", "nb", "sv"
+    ]);
+
+    function safe(value) {
+        return typeof value === "string"
+            && value.trim().length > 0
+            && Array.from(value).length <= 512
+            && !/[\p{Cc}\p{Cs}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u.test(value);
+    }
+
+    function script(value) {
+
+        const scripts = new Set();
+
+        for (const char of value) {
+
+            if (!/\p{L}/u.test(char)) continue;
+
+            if (/\p{Script=Latin}/u.test(char)) {
+                scripts.add("latin");
+            } else if (/\p{Script=Arabic}/u.test(char)) {
+                scripts.add("arabic");
+            } else {
+                scripts.add("other");
+            }
+        }
+
+        if (!scripts.size) return "unknown";
+        if (scripts.size > 1) return "mixed";
+
+        return [...scripts][0];
+    }
+
+    function select(tags, language, fallback = "") {
+
+        const p = tags && typeof tags === "object"
+            ? tags : {};
+
+        const requested = supported.has(language)
+            ? language : "en";
+
+        const result = (value, lang, field) => ({
+            name: value,
+            language: lang,
+            source_field: field,
+            script: script(value),
+            exact_language: lang === requested
+                || (
+                    requested === "ckb"
+                    && lang.startsWith("ckb-")
+                )
+                || (
+                    requested === "kmr"
+                    && lang === "kmr-latn"
+                ),
+            independently_verified: false,
+            navigation_verified: false,
+            generated: false
+        });
+
+        let keys;
+
+        if (requested === "ckb") {
+
+            keys = [
+                ["name:ckb", "ckb"],
+                ["name:ckb-Arab", "ckb-arab"],
+                ["name:ckb-arab", "ckb-arab"],
+                ["name:ku", "ku"],
+                ["name:ku-Arab", "ku-arab"],
+                ["name:ku-arab", "ku-arab"],
+                ["official_name:ckb", "ckb"],
+                ["official_name:ku", "ku"]
+            ];
+
+        } else if (requested === "kmr") {
+
+            keys = [
+                ["name:kmr", "kmr"],
+                ["name:kmr-Latn", "kmr-latn"],
+                ["name:kmr-latn", "kmr-latn"],
+                ["official_name:kmr", "kmr"],
+                ["name:ku", "ku"],
+                ["name:ku-Latn", "ku-latn"],
+                ["name:ku-latn", "ku-latn"],
+                ["official_name:ku", "ku"]
+            ];
+
+        } else {
+
+            keys = [
+                ["name:" + requested, requested],
+                ["official_name:" + requested, requested]
+            ];
+        }
+
+        for (const [key, lang] of keys) {
+
+            const value = p[key];
+
+            if (!safe(value)) continue;
+
+            const actual = script(value);
+
+            if (requested === "ckb"
+                && actual !== "arabic") continue;
+
+            if (requested === "kmr"
+                && actual !== "latin") continue;
+
+            return result(value, lang, key);
+        }
+
+        if (safe(p.name)) {
+            return result(p.name, "und", "name");
+        }
+
+        return result(
+            safe(fallback) ? fallback : "",
+            "und",
+            null
+        );
+    }
+
+    return Object.freeze({
+        select,
+        script,
+        safe,
+        uiLanguage: lang => lang === "ku" ? "kmr" : lang,
+        label: (tags, lang, fallback = "") =>
+            select(tags, lang === "ku" ? "kmr" : lang, fallback).name
+    });
+
+})();
+/* KURDWAY SMART NAME ENGINE V18.8B1 END */
+
+
 const by=id=>document.getElementById(id);
 const panels=[['openExplore','explorePanel'],['openLayers','layerPanel'],['openGPS','gpsPanel'],['openPlan','planPanel'],['openEmergency','emergencyPanel']];
 function openPanel(id){
@@ -887,7 +1031,7 @@ window.addEventListener('pagehide',()=>{if(tripStart!==null&&tripEnd===null)paus
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(gpsWatch!==null||kwGpsRetryTimer!==null))pauseGPS();});
 restoreRecovery();setInterval(updateTrip,1000);updateTrip();
 const status=t=>by('status').textContent=t;
-function name(f){const p=f.properties,l=by('language').value;return p['name:'+l]||p.name||p['name:en']||p['name:ckb']||p['name:ku']||'Unnamed peak';}
+function name(f){return globalThis.kurdwayAtlasName.label(f.properties,by('language').value,'Unnamed peak');}
 
 // KURDWAY SMART TRAIL PROFILE
 async function loadSmartTrailProfile(f, panel){
@@ -966,12 +1110,42 @@ async function loadSmartTrailProfile(f, panel){
     }
 }
 
+
+/* KURDWAY PROFILE NAME PROVENANCE V18.9B1 */
+function atlasProfileLanguage(p, lang) {
+
+    if (!p || typeof p !== "object") {
+        return "Not recorded";
+    }
+
+    const engine = globalThis.kurdwayAtlasName;
+
+    const selected = engine.select(p, lang, "");
+
+    if (selected.exact_language && selected.name) {
+        return selected.name;
+    }
+
+    if (
+        selected.name
+        && ["ku", "ku-arab", "ku-latn"].includes(
+            selected.language
+        )
+    ) {
+        return selected.name
+            + " · Kurdish, dialect not confirmed";
+    }
+
+    return "Not recorded";
+}
+/* END KURDWAY PROFILE NAME PROVENANCE */
+
 function showProfile(f){
  selectPlace(f,name(f));
  const p=f.properties, panel=by('profile');
  panel.replaceChildren();
  const h=document.createElement('h2');h.textContent=name(f);panel.append(h);mountainPhoto(panel,p);
- for(const [label,value] of [['Elevation (OSM)',p.ele?String(p.ele).replace(/\\s*m$/i,'')+' m':'Not documented'],['Sorani',p['name:ckb']||'Not recorded'],['Kurmanji',p['name:ku']||'Not recorded'],['Coordinates',f.geometry.coordinates.slice().reverse().map(n=>Number(n).toFixed(5)).join(', ')],['Verification','Not field verified']]){
+ for(const [label,value] of [['Elevation (OSM)',p.ele?String(p.ele).replace(/\\s*m$/i,'')+' m':'Not documented'],['Sorani',atlasProfileLanguage(p,'ckb')],['Kurmanji',atlasProfileLanguage(p,'kmr')],['Coordinates',f.geometry.coordinates.slice().reverse().map(n=>Number(n).toFixed(5)).join(', ')],['Verification','Not field verified']]){
  if(value==='Not recorded')continue;const line=document.createElement('p');line.textContent=label+': '+value;panel.append(line);
  }
  if(/^\d+$/.test(p.osm_id||'')){const a=document.createElement('a');a.href='https://www.openstreetmap.org/node/'+p.osm_id;a.textContent='OpenStreetMap source';a.target='_blank';a.rel='noopener noreferrer';panel.append(a);}
@@ -1375,7 +1549,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&nearbyEnabled)locateNearb
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearNearby();else if(nearbyEnabled)locateNearby();});
 setNearbyEnabled(nearbyEnabled);
 
-function render(){showNearbyPosition();renderNearby();const q=by('search').value.trim().normalize('NFC').toLocaleLowerCase(),region=by('region').value;const list=features.filter(f=>(region==='all'||f.properties.region===region)&&Object.entries(f.properties).some(([k,v])=>(k.startsWith('name')||k==='alt_name')&&String(v).normalize('NFC').toLocaleLowerCase().includes(q)));by('count').textContent=list.length+' regional records · not field verified';by('peaks').replaceChildren();for(const f of list.slice(0,60)){const b=document.createElement('button');b.textContent=name(f);const s=document.createElement('small');s.textContent=(f.properties.ele?f.properties.ele+' · ':'')+'OSM · '+f.properties.region;b.append(s);b.onclick=()=>{showProfile(f);if(!ready)return;map.flyTo({center:f.geometry.coordinates,zoom:12,pitch:map.getTerrain()?55:0});};by('peaks').append(b);}if(ready){map.getSource('peaks').setData({type:'FeatureCollection',features:[...new Map(list.map(f=>[f.properties.osm_id||f.id,f])).values()].map(f=>({type:'Feature',geometry:f.geometry,properties:f.properties}))});map.setLayoutProperty('peak-labels','text-field',['coalesce',['get','name:'+by('language').value],['get','name'],['get','name:en'],['get','name:ckb'],['get','name:ku'],'']);}}
+function render(){showNearbyPosition();renderNearby();const q=by('search').value.trim().normalize('NFC').toLocaleLowerCase(),region=by('region').value;const list=features.filter(f=>(region==='all'||f.properties.region===region)&&Object.entries(f.properties).some(([k,v])=>(k.startsWith('name')||k==='alt_name')&&String(v).normalize('NFC').toLocaleLowerCase().includes(q)));by('count').textContent=list.length+' regional records · not field verified';by('peaks').replaceChildren();for(const f of list.slice(0,60)){const b=document.createElement('button');b.textContent=name(f);const s=document.createElement('small');s.textContent=(f.properties.ele?f.properties.ele+' · ':'')+'OSM · '+f.properties.region;b.append(s);b.onclick=()=>{showProfile(f);if(!ready)return;map.flyTo({center:f.geometry.coordinates,zoom:12,pitch:map.getTerrain()?55:0});};by('peaks').append(b);}if(ready){map.getSource('peaks').setData({type:'FeatureCollection',features:[...new Map(list.map(f=>[f.properties.osm_id||f.id,f])).values()].map(f=>({type:'Feature',geometry:f.geometry,properties:{...f.properties,kw_atlas_label:name(f)}}))});map.setLayoutProperty('peak-labels','text-field',['get','kw_atlas_label']);}}
 function language(){const l=by('language').value;document.documentElement.lang=l;document.documentElement.dir=l==='ckb'?'rtl':'ltr';['heading','searchLabel','regionLabel','import'].forEach((id,i)=>by(id).textContent=words[l][i]);const nav={en:['Explore','Maps','GPS'],ckb:['گەڕان','نەخشە','GPS'],ku:['Keşif','Nexşe','GPS']};['openExplore','openLayers','openGPS'].forEach((id,i)=>by(id).textContent=nav[l][i]);try{localStorage.setItem('kurdway-language',l);}catch(e){}render();}
 try{const l=localStorage.getItem('kurdway-language');if(words[l])by('language').value=l;}catch(e){}
 by('language').onchange=language;by('search').oninput=()=>{openPanel('explorePanel');render();};by('region').onchange=render;

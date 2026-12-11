@@ -46,7 +46,7 @@ toggle.onchange=schedule;select.onchange=schedule;group.onchange=schedule;el('re
 el('kwExtraFind').onclick=async()=>{
  searchController?.abort();results.replaceChildren();const q=query.value.trim();if(q.length<2){status('Enter at least two characters');return}
  const c=new AbortController();searchController=c;
- try{const p=new URLSearchParams({q,region:el('region').value,category:select.value,language:el('language').value,limit:40});
+ try{const p=new URLSearchParams({q,region:el('region').value,category:select.value,language:el('language').value==='ku'?'kmr':el('language').value,limit:40});
  const res=await fetch('/api/geography/search?'+p,{signal:c.signal,credentials:'omit',cache:'no-store'});if(!res.ok)throw Error('Search '+res.status);
  const d=await res.json();if(c.signal.aborted)return;
  for(const f of d.features){const b=document.createElement('button');b.textContent=(f.properties.name||'Mapped place')+' · '+f.properties.category;b.onclick=()=>choose(f);results.append(b)}

@@ -1,0 +1,303 @@
+{
+  "schema_version": 1,
+  "status": "draft",
+  "linguistic_review_completed": false,
+  "public_release_approved": false,
+  "locales": {
+    "en": "ltr",
+    "ckb": "rtl",
+    "kmr": "ltr"
+  },
+  "terms": {
+    "natural.peak": {
+      "en": "Mountain peak",
+      "ckb": "لووتکە",
+      "kmr": "Lûtkeya çiyê"
+    },
+    "natural.hill": {
+      "en": "Hill",
+      "ckb": "گرد",
+      "kmr": "Gir"
+    },
+    "natural.saddle": {
+      "en": "Mountain saddle",
+      "ckb": "زینەی چیا",
+      "kmr": "Zîna çiyê"
+    },
+    "natural.ridge": {
+      "en": "Ridge",
+      "ckb": "پشتی چیا",
+      "kmr": "Pişta çiyê"
+    },
+    "natural.arete": {
+      "en": "Sharp mountain ridge",
+      "ckb": "پشتی تیژی چیا",
+      "kmr": "Pişta tûj a çiyê"
+    },
+    "natural.valley": {
+      "en": "Valley",
+      "ckb": "دۆڵ",
+      "kmr": "Gelî"
+    },
+    "natural.mountain_range": {
+      "en": "Mountain range",
+      "ckb": "زنجیرەچیا",
+      "kmr": "Rêzeçiya"
+    },
+    "natural.cave_entrance": {
+      "en": "Cave entrance",
+      "ckb": "دەروازەی ئەشکەوت",
+      "kmr": "Devê şikeftê"
+    },
+    "natural.spring": {
+      "en": "Spring",
+      "ckb": "کانی",
+      "kmr": "Kanî"
+    },
+    "natural.hot_spring": {
+      "en": "Hot spring",
+      "ckb": "کانی گەرم",
+      "kmr": "Kaniya germ"
+    },
+    "natural.water": {
+      "en": "Water body",
+      "ckb": "ڕووبەری ئاو",
+      "kmr": "Qada avê"
+    },
+    "natural.wetland": {
+      "en": "Wetland",
+      "ckb": "زەوی تەڕ",
+      "kmr": "Erdê şil"
+    },
+    "natural.wood": {
+      "en": "Woodland",
+      "ckb": "دارستان",
+      "kmr": "Daristan"
+    },
+    "natural.glacier": {
+      "en": "Glacier",
+      "ckb": "بەستەڵەک",
+      "kmr": "Qeşayê çiyê"
+    },
+    "natural.cliff": {
+      "en": "Cliff",
+      "ckb": "هەڵدێری بەردین",
+      "kmr": "Zinarê stûnî"
+    },
+    "natural.rock": {
+      "en": "Rock",
+      "ckb": "بەرد",
+      "kmr": "Kevir"
+    },
+    "natural.sinkhole": {
+      "en": "Sinkhole",
+      "ckb": "چاڵی سروشتی",
+      "kmr": "Çala xwezayî"
+    },
+    "place.city": {
+      "en": "City",
+      "ckb": "شار",
+      "kmr": "Bajar"
+    },
+    "place.town": {
+      "en": "Town",
+      "ckb": "شارۆچکە",
+      "kmr": "Bajarok"
+    },
+    "place.village": {
+      "en": "Village",
+      "ckb": "گوند",
+      "kmr": "Gund"
+    },
+    "place.hamlet": {
+      "en": "Hamlet",
+      "ckb": "گوندۆچکە",
+      "kmr": "Gundik"
+    },
+    "place.isolated_dwelling": {
+      "en": "Isolated dwelling",
+      "ckb": "ماڵی دوورەپەرێز",
+      "kmr": "Mala tenê"
+    },
+    "place.locality": {
+      "en": "Locality",
+      "ckb": "شوێن",
+      "kmr": "Cih"
+    },
+    "place.suburb": {
+      "en": "Suburb",
+      "ckb": "دەوروبەری شار",
+      "kmr": "Derûbera bajêr"
+    },
+    "place.neighbourhood": {
+      "en": "Neighbourhood",
+      "ckb": "گەڕەک",
+      "kmr": "Tax"
+    },
+    "tourism.camp_site": {
+      "en": "Camping site",
+      "ckb": "شوێنی چادرلێدان",
+      "kmr": "Cihê konvedanê"
+    },
+    "tourism.picnic_site": {
+      "en": "Picnic site",
+      "ckb": "شوێنی سەیران",
+      "kmr": "Cihê seyranê"
+    },
+    "tourism.alpine_hut": {
+      "en": "Mountain hut",
+      "ckb": "پەناگەی چیا",
+      "kmr": "Stargeha çiyê"
+    },
+    "tourism.wilderness_hut": {
+      "en": "Wilderness hut",
+      "ckb": "پەناگەی سروشت",
+      "kmr": "Stargeha xwezayê"
+    },
+    "tourism.viewpoint": {
+      "en": "Viewpoint",
+      "ckb": "شوێنی دیمەن",
+      "kmr": "Cihê temaşeyê"
+    },
+    "tourism.attraction": {
+      "en": "Tourist attraction",
+      "ckb": "شوێنی گەشتیاری",
+      "kmr": "Cihê geştiyariyê"
+    },
+    "tourism.museum": {
+      "en": "Museum",
+      "ckb": "مۆزەخانە",
+      "kmr": "Mûzexane"
+    },
+    "tourism.guest_house": {
+      "en": "Guest house",
+      "ckb": "میوانخانە",
+      "kmr": "Mêvanxane"
+    },
+    "highway.path": {
+      "en": "Path",
+      "ckb": "ڕێچکە",
+      "kmr": "Rêç"
+    },
+    "highway.footway": {
+      "en": "Footpath",
+      "ckb": "ڕێگای پیادەڕەوی",
+      "kmr": "Rêya peyayan"
+    },
+    "highway.track": {
+      "en": "Unpaved track",
+      "ckb": "ڕێگای خاکی",
+      "kmr": "Rêya axê"
+    },
+    "highway.steps": {
+      "en": "Steps",
+      "ckb": "پلەکان",
+      "kmr": "Pêlik"
+    },
+    "highway.bridleway": {
+      "en": "Bridleway",
+      "ckb": "ڕێگای ئەسپسواری",
+      "kmr": "Rêya siwaran"
+    },
+    "highway.trailhead": {
+      "en": "Trailhead",
+      "ckb": "دەستپێکی ڕێچکە",
+      "kmr": "Destpêka rêçê"
+    },
+    "waterway.river": {
+      "en": "River",
+      "ckb": "ڕووبار",
+      "kmr": "Çem"
+    },
+    "waterway.stream": {
+      "en": "Stream",
+      "ckb": "جویبار",
+      "kmr": "Çemok"
+    },
+    "waterway.waterfall": {
+      "en": "Waterfall",
+      "ckb": "تاڤگە",
+      "kmr": "Şelale"
+    },
+    "historic.castle": {
+      "en": "Castle",
+      "ckb": "قەڵا",
+      "kmr": "Keleh"
+    },
+    "historic.fort": {
+      "en": "Fort",
+      "ckb": "قەڵای بەرگری",
+      "kmr": "Keleha parastinê"
+    },
+    "historic.ruins": {
+      "en": "Ruins",
+      "ckb": "وێرانە",
+      "kmr": "Wêran"
+    },
+    "historic.archaeological_site": {
+      "en": "Archaeological site",
+      "ckb": "شوێنی شوێنەوارناسی",
+      "kmr": "Cihê arkeolojiyê"
+    },
+    "historic.monument": {
+      "en": "Monument",
+      "ckb": "یادگار",
+      "kmr": "Yadgar"
+    },
+    "historic.memorial": {
+      "en": "Memorial",
+      "ckb": "یادەوەری",
+      "kmr": "Bîranîn"
+    },
+    "amenity.shelter": {
+      "en": "Shelter",
+      "ckb": "پەناگە",
+      "kmr": "Stargeh"
+    },
+    "amenity.drinking_water": {
+      "en": "Drinking water",
+      "ckb": "ئاوی خواردنەوە",
+      "kmr": "Ava vexwarinê"
+    },
+    "amenity.toilets": {
+      "en": "Toilets",
+      "ckb": "ئاودەست",
+      "kmr": "Destav"
+    },
+    "amenity.parking": {
+      "en": "Parking",
+      "ckb": "شوێنی وەستاندنی ئۆتۆمبێل",
+      "kmr": "Cihê parkê"
+    },
+    "amenity.hospital": {
+      "en": "Hospital",
+      "ckb": "نەخۆشخانە",
+      "kmr": "Nexweşxane"
+    },
+    "amenity.police": {
+      "en": "Police",
+      "ckb": "پۆلیس",
+      "kmr": "Polîs"
+    },
+    "landuse.forest": {
+      "en": "Forest",
+      "ckb": "دارستان",
+      "kmr": "Daristan"
+    },
+    "landuse.reservoir": {
+      "en": "Reservoir",
+      "ckb": "کۆگای ئاو",
+      "kmr": "Embara avê"
+    },
+    "route.hiking": {
+      "en": "Hiking route",
+      "ckb": "ڕێڕەوی شاخەوانی",
+      "kmr": "Rêya gerê"
+    },
+    "route.foot": {
+      "en": "Walking route",
+      "ckb": "ڕێڕەوی پیادەڕەوی",
+      "kmr": "Rêya meşê"
+    }
+  }
+}

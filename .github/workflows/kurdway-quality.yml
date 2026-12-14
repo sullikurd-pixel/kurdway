@@ -43,6 +43,11 @@ jobs:
           python -m pip install pytest
           python -m pip check
 
+      - name: Map loader and navigation regression
+        run: |
+          for file in atlas-map-*.mjs; do node --check "$file"; done
+          node --test test-*.mjs test-*.cjs
+
       - name: Validate Python syntax
         run: |
           python -m compileall -q governance intelligence

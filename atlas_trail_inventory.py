@@ -157,6 +157,103 @@ def _route_parts(members, ways, nodes):
     return geometry, "ordered" if connected else "disconnected", ()
 
 
+def expand_members(identity, relations, *, depth_limit=8, member_limit=10_000):
+    """Expand only plain route memberships. Preserve repeated visits, never infer branches."""
+    flat, issues = [], []
+    visited = 0
+
+    def visit(key, ancestors):
+        nonlocal visited
+        if key in ancestors:
+            issues.append(("cycle", key))
+        elif len(ancestors) > depth_limit:
+            issues.append(("depth_limit", key))
+        elif key not in relations:
+            issues.append(("missing_or_non_route_child", key))
+        elif not relations[key] and ancestors:
+            issues.append(("empty_child", key))
+        else:
+            start = len(flat)
+            for kind, ref, role in relations[key]:
+                if visited >= member_limit:
+                    issues.append(("member_limit", key))
+                    return
+                visited += 1
+                if kind == "r" and not role:
+                    visit(ref, ancestors + (key,))
+                elif kind == "r" or (kind == "w" and role not in ("", "forward", "backward")):
+                    issues.append(("unsupported_role", ref, role))
+                elif kind in ("n", "w"):
+                    flat.append((kind, ref, role))
+                else:
+                    issues.append(("unknown_member", ref))
+            if ancestors and not any(m[0] == "w" for m in flat[start:]):
+                issues.append(("child_without_ways", key))
+    visit(identity, ())
+    return tuple(flat), issues
+
+
+def _topology(parts):
+    """Count components using endpoints alone and then all documented node identities."""
+    def components(endpoints):
+        parent = list(range(len(parts)))
+        owner = {}
+
+        def root(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        for i, ids in enumerate(parts):
+            for node in (ids[0], ids[-1]) if endpoints else ids:
+                parent[root(i)] = root(owner.setdefault(node, i))
+        return len({root(i) for i in range(len(parts))})
+
+    degree = Counter(n for ids in parts for n in (ids[0], ids[-1]))
+    return {"endpoint_components": components(True), "node_components": components(False),
+            "odd_endpoints": sum(d % 2 for d in degree.values()),
+            "branch_nodes": sum(d > 2 for d in degree.values())}
+
+
+def review_relation(identity, relations, ways, nodes, state, unresolved):
+    """Add evidence without overwriting the original observation or reordering it."""
+    members = relations[identity]
+    nested = any(k == "r" for k, _, _ in members)
+    roles = sorted({t for k, _, t in members if k == "w" and t not in ("", "forward", "backward")})
+    flat, issues = expand_members(identity, relations)
+    parts = []
+    count = 0
+    for kind, ref, _ in flat:
+        if kind != "w":
+            continue
+        ids = ways.get(ref, ())
+        count += len(ids)
+        if count > 100_000:
+            issues.append(("point_limit", ref))
+            break
+        if len(ids) < 2:
+            issues.append(("missing_or_short_way", ref))
+        elif any(n not in nodes for n in ids):
+            issues.append(("missing_node", ref))
+        else:
+            parts.append(ids)
+    topology = _topology(parts) if parts and not issues else None
+    if state == "disconnected" and topology:
+        category = "order_or_direction" if topology["endpoint_components"] == 1 else "separated"
+    elif state == "unresolved":
+        category = ("nested_and_role" if nested and roles else "nested" if nested else
+                    "unsupported_role" if roles else "missing_way_or_node")
+    else:
+        category = state
+    expanded_state = "blocked" if issues else _route_parts(flat, ways, nodes)[1]
+    return {"category": category, "original_state": state, "original_member_count": len(members),
+            "unresolved_indices": unresolved, "roles": roles, "issues": issues,
+            "expanded_state": expanded_state, "expanded_members": len(flat),
+            "topology": topology, "access_verified": False, "navigation_allowed": False,
+            "trailhead_verified": False, "safety_verified": False, "public_release_approved": False}
+
+
 def route_observations(path, expected_sha256):
     """Read one trusted OSM extract for private research. Requires pyosmium."""
     import osmium
@@ -184,6 +281,8 @@ def route_observations(path, expected_sha256):
         relations[relation.id] = members
         references.update(ref for kind, ref, _ in members if kind == "w")
 
+    # Only route=hiking/foot children from this same verified snapshot can expand.
+    # Other references are retained with an explicit missing/non-route disposition.
     # A trail-only tag filter would discard untagged and road members.
     ways = {}
     wanted = set()
@@ -214,6 +313,7 @@ def route_observations(path, expected_sha256):
             "relation_id": identity, "members": members,
             "source_sha256": expected_sha256, "geometry": geometry,
             "state": state, "unresolved_member_indices": unresolved,
+            "review": review_relation(identity, relations, ways, nodes, state, unresolved),
             "navigation_allowed": False, "trailhead_verified": False,
             "safety_verified": False, "public_release_approved": False,
         }

@@ -4,16 +4,17 @@ import argparse
 import json
 import math
 import os
+import resource
 import shutil
 import sqlite3
 import struct
 import tempfile
 from collections import Counter
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from atlas_data_sources import digest
-from atlas_file_security import acquisition_lock, private_directory, safe_file
+from atlas_file_security import atomic_private_write, acquisition_lock, private_directory, safe_file
 from atlas_spatial_index import validate_viewport
 from atlas_trail_inventory import ALLOWED, route_observations
 from trail_geometry import inspect_geometry
@@ -22,7 +23,9 @@ from trail_geometry import inspect_geometry
 NODE = struct.Struct("<qii")
 SCALE = 10_000_000
 RESERVE = 2 * 1024**3
-MAX_BYTES = 640 * 1024**2
+ALLOCATION = 576 * 1024**2
+MEMORY = 2560 * 1024**2
+MAX_BYTES = 384 * 1024**2
 TAGS = ("highway", "route", "surface", "smoothness", "tracktype", "sac_scale",
         "access", "foot", "bicycle", "wheelchair", "oneway", "incline", "area",
         "bridge", "tunnel", "layer", "seasonal", "access:conditional", "foot:conditional")
@@ -31,7 +34,7 @@ TAGS = ("highway", "route", "surface", "smoothness", "tracktype", "sac_scale",
 def _schema(db):
     db.executescript("""
         PRAGMA page_size=4096;
-        PRAGMA max_page_count=163840;
+        PRAGMA max_page_count=98304;
         PRAGMA cache_size=-32768;
         PRAGMA trusted_schema=OFF;
         PRAGMA user_version=1;
@@ -234,7 +237,83 @@ def _audit_sample(db, path):
     return len(ids)
 
 
-def index_extracts(root, *, check=False):
+@contextmanager
+def reconstruction_guard(root):
+    """One local reconstruction per data root. Limit the entire CLI address space."""
+    with acquisition_lock(root):
+        initial = shutil.disk_usage(root).free
+        def admit(pending=0):
+            free = shutil.disk_usage(root).free
+            if (pending < 0 or free - pending < RESERVE + 32 * 1024**2
+                    or max(0, initial - free) + pending > ALLOCATION):
+                raise RuntimeError("Insufficient space for bounded reconstruction")
+
+        admit()
+        limits = resource.getrlimit(resource.RLIMIT_AS)
+        soft = limits[0]
+        if soft == resource.RLIM_INFINITY or soft > MEMORY:
+            resource.setrlimit(resource.RLIMIT_AS, (MEMORY, limits[1]))
+        try:
+            yield admit
+        finally:
+            resource.setrlimit(resource.RLIMIT_AS, limits)
+
+
+def reconcile_inventory(db, historical, reviews):
+    """Compare every staged way identity in order, and account for every non-way."""
+    import osmium
+    historical = safe_file(historical)
+    if historical.resolve() != historical.absolute():
+        raise ValueError("Invalid history path")
+    checksum = digest(historical)
+    ids = iter(db.execute("SELECT id FROM ways ORDER BY id"))
+    other = {}
+    seen = set()
+    ways = 0
+    tags = osmium.filter.TagFilter(*(tuple(t.split("=")) for t in ALLOWED))
+    for obj in osmium.FileProcessor(historical).with_filter(tags):
+        if obj.is_way():
+            if next(ids, None) != (obj.id,):
+                raise ValueError("Staged and indexed way identities differ")
+            ways += 1
+            continue
+        key = f"{obj.type_str()}{obj.id}"
+        if key in other or len(other) >= 100_000:
+            raise ValueError("Duplicate or excessive non-way inventory")
+        if obj.is_node():
+            other[key] = "point"
+        elif obj.id in reviews:
+            if tuple((m.type, m.ref, m.role) for m in obj.members) != reviews[obj.id]["members"]:
+                raise ValueError("Historical route membership changed")
+            seen.add(obj.id)
+            other[key] = "route_relation"
+        else:
+            other[key] = "other_relation"
+    if next(ids, None) is not None or seen != reviews.keys() or digest(historical) != checksum:
+        raise ValueError("Historical inventory mismatch")
+    return {"historical_sha256": checksum, "matched_ways": ways, "non_ways": other}
+
+
+def index_extracts(root, *, check=False, review=None):
+    if review is not None and not check:
+        raise ValueError("Review requires read-only verification")
+    reports = {}
+    with reconstruction_guard(root) as admit:
+        _process_extracts(root, check, admit, reports if review else None)
+        if review:
+            directory = private_directory(review)
+            report = directory / "trail-review-v1.json"
+            if report.exists():
+                raise FileExistsError("Use a new private review directory")
+            data = json.dumps({"version": 1, "sources": reports}, separators=(",", ":"))
+            size = len(data.encode())
+            if size > 32*1024**2 or shutil.disk_usage(directory).free < RESERVE + size + 1024**2:
+                raise RuntimeError("Review budget exceeded")
+            admit(size)
+            atomic_private_write(report, data)
+
+
+def _process_extracts(root, check, admit, reports):
     """Use only the acquisition manifests beside the original private extracts."""
     manifests = private_directory(root / "manifests")
     raw = private_directory(root / "raw")
@@ -248,18 +327,34 @@ def index_extracts(root, *, check=False):
         if (info["file"] != path.name or info["bytes"] != path.stat().st_size
                 or info["source"] != "OpenStreetMap" or info["provider_checksum_matched"] is not True):
             raise ValueError("Invalid acquisition manifest")
+        admit()
         if check:
             safe_file(path)
             if digest(path) != info["sha256"]:
                 raise ValueError("Unexpected source digest")
             target = output / f"trail-v1-{info['sha256']}.sqlite3"
         else:
+            if not (output / f"trail-v1-{info['sha256']}.sqlite3").exists():
+                admit(MAX_BYTES + 128 * 1024**2)
             target = build(path, info["sha256"], output)
         with closing(_open(target)) as db:
             if check:
                 _check(db, info["sha256"])
                 sampled = _audit_sample(db, path)
-                states = Counter(r["state"] for r in route_observations(path, info["sha256"]))
+                states = Counter()
+                rows = {}
+                for row in route_observations(path, info["sha256"]):
+                    states[row["state"]] += 1
+                    if reports is not None:
+                        rows[row["relation_id"]] = dict(row["review"], members=row["members"])
+                if reports is not None:
+                    region = info["region"]
+                    if region not in ("iq", "ir", "tr", "sy") or region in reports:
+                        raise ValueError("Unexpected or duplicate source")
+                    history = root / "staging" / "trails-V198C3F-20261211-221923" / (region + ".osm.pbf")
+                    evidence = reconcile_inventory(db, history, rows)
+                    reports[region] = dict(evidence, relations=rows, source_sha256=info["sha256"])
+                    print(region, "non-ways", dict(Counter(evidence["non_ways"].values())))
                 print(info["region"], "exact samples", sampled, "relations", dict(states), flush=True)
             stats = db.execute("SELECT count(*),sum(point_count) FROM ways").fetchone()
             indexed = db.execute("SELECT count(*) FROM bounds").fetchone()[0]
@@ -310,4 +405,6 @@ def connectivity(db, bounds, *, max_ways=200, max_points=50_000):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Audit existing indexes without building")
-    index_extracts(Path.home() / "KURDWAY/geodata", check=parser.parse_args().check)
+    parser.add_argument("--review", type=Path, help="Private output directory for the V19.8C3F snapshot")
+    args = parser.parse_args()
+    index_extracts(Path.home() / "KURDWAY/geodata", check=args.check, review=args.review)

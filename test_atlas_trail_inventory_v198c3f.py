@@ -251,3 +251,61 @@ def test_explicit_areas_are_never_network_edges():
         for key in (2, 3, 4):
             assert index.way_geometry(db, key)["geometry"] is None
         assert index.candidates(db, 0, 0, 1, 1) == ([], None)
+
+
+def test_reconstruction_guard_enforces_shared_limits_and_restores(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import atlas_trail_index as index
+    before = index.resource.getrlimit(index.resource.RLIMIT_AS)
+    usage = SimpleNamespace(free=4*1024**3)
+    monkeypatch.setattr(index.shutil, "disk_usage", lambda _: usage)
+    with index.reconstruction_guard(tmp_path) as admit:
+        assert 0 < index.resource.getrlimit(index.resource.RLIMIT_AS)[0] <= index.MEMORY
+        with pytest.raises(RuntimeError, match="already running"):
+            with index.reconstruction_guard(tmp_path):
+                pytest.fail("overlapping jobs")
+        admit(index.ALLOCATION)
+        usage.free -= 1
+        with pytest.raises(RuntimeError, match="Insufficient"):
+            admit(index.ALLOCATION)
+        usage.free = index.RESERVE
+        with pytest.raises(RuntimeError, match="Insufficient"):
+            admit()
+    assert index.resource.getrlimit(index.resource.RLIMIT_AS) == before
+
+
+def test_nested_memberships_keep_order_and_do_not_authorize():
+    from atlas_trail_inventory import expand_members, review_relation
+    relations = {1: (("w", 11, ""), ("r", 2, "")), 2: (("w", 12, "backward"),)}
+    flat, issues = expand_members(1, relations)
+    assert flat == (("w", 11, ""), ("w", 12, "backward")) and not issues
+    result = review_relation(1, relations, {11: (1, 2), 12: (3, 2)},
+                             {1: (0, 0), 2: (0, 1), 3: (0, 2)}, "unresolved", (1,))
+    assert result["expanded_state"] == "ordered"
+    assert result["original_state"] == "unresolved"
+    assert not any(result[k] for k in ("navigation_allowed", "public_release_approved",
+                                       "safety_verified", "access_verified", "trailhead_verified"))
+    relations[2] += (("r", 1, ""),)
+    assert ("cycle", 1) in expand_members(1, relations)[1]
+    assert ("depth_limit", 2) in expand_members(1, relations, depth_limit=0)[1]
+    assert ("member_limit", 1) in expand_members(1, relations, member_limit=1)[1]
+
+
+def test_nested_missing_role_and_repeated_members():
+    from atlas_trail_inventory import expand_members
+    member = ("r", 2, "")
+    relations = {1: (member, member, ("r", 3, ""), ("w", 4, "alternative")),
+                 2: (("w", 8, "forward"),)}
+    flat, errors = expand_members(1, relations)
+    assert flat == relations[2]*2
+    assert ("missing_or_non_route_child", 3) in errors
+    assert ("unsupported_role", 4, "alternative") in errors
+    assert ("child_without_ways", 2) in expand_members(1, {1: (member,), 2: (("n", 4, ""),)})[1]
+
+
+def test_review_differentiates_internal_intersection_and_separate_components():
+    from atlas_trail_inventory import _topology
+    result = _topology([(1, 2, 3), (4, 2, 5), (6, 7)])
+    assert result["endpoint_components"] == 3 and result["node_components"] == 2
+    result = _topology([(1, 2), (1, 3), (1, 4)])
+    assert result["odd_endpoints"] == 4 and result["branch_nodes"] == 1

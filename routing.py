@@ -1,6 +1,7 @@
 """Local pedestrian routing; mapped routes are not field-verified or safe by default."""
 import json
 import math
+import time
 from elevation_profile import build_elevation_profile
 from trail_geometry import distance
 import os
@@ -173,8 +174,67 @@ def calculate(plan):
     except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
         raise HTTPException(503,"No usable route from local engine; check coverage and service") from None
 
+class StageFix(Point):
+    accuracy: float = Field(ge=0, le=20, allow_inf_nan=False)
+    time: float = Field(gt=0, allow_inf_nan=False)
+
+
+class StagePlan(BaseModel):
+    """Select a reviewed record. No client-supplied geometry or approval fields."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    stage: Literal["access", "ascent", "return"]
+    region: Literal["iq", "ir", "tr", "sy"]
+    mountain_osm_id: int = Field(gt=0, le=2**53-1)
+    trip_id: str = Field(min_length=1, max_length=128)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    fix: StageFix
+
+
+def _current_fix(fix):
+    if not 0 <= time.time()*1000 - fix.time <= 10_000:
+        raise HTTPException(409, "Fresh location required")
+
+
+def calculate_stage(plan):
+    """Revalidate the catalogue on every stage. Never reverse an outbound line."""
+    from mountain_trip_catalogue import find_mountain_trips
+    from trail_safety import check_waypoints
+    _current_fix(plan.fix)
+    catalogue = find_mountain_trips(plan.region, plan.mountain_osm_id, include_access=True)
+    trip = next((t for t in catalogue["trips"] if t["id"] == plan.trip_id
+                 and t["revision"] == plan.revision and t["navigation_allowed"] is True), None)
+    if not trip or not catalogue["navigation_allowed"]:
+        raise HTTPException(409, "Reviewed round trip unavailable or changed")
+    origin = [plan.fix.lon, plan.fix.lat]
+    target = trip["summit"] if plan.stage == "return" else trip["trailhead"]
+    gap = distance(origin, target)
+    if plan.stage != "access" and gap + plan.fix.accuracy > 35:
+        raise HTTPException(409, "Stage start not confirmed")
+    route = Plan(points=[Point(lon=x, lat=y) for x, y in (origin, trip["trailhead"])])
+    check_waypoints(route)
+    if plan.stage == "ascent":
+        return dict(trip["stages"]["ascent"], revision=trip["revision"])
+
+    # Dynamic stages require a separate calculation in the requested direction.
+    result = calculate(route)
+    _current_fix(plan.fix)
+    lines = result["geometry"]["coordinates"]
+    if (len(lines) != 1 or distance(lines[0][0], origin) > 10
+            or distance(lines[0][-1], trip["trailhead"]) > 10
+            or result["duration_s"] <= 0 or result["distance_m"] <= 0):
+        raise HTTPException(409, "Incomplete stage coverage")
+    reviewed = trip["stages"].get(plan.stage)
+    # Exact directed agreement only. Snapping or similar endpoints cannot grant access.
+    matched = bool(reviewed and reviewed["navigation_allowed"] is True
+                   and reviewed["geometry"]["coordinates"] == lines[0])
+    return dict(result, stage=plan.stage, revision=trip["revision"],
+                coverage="reviewed_line" if matched else "mapped_only",
+                validation="reviewed_match" if matched else "unverified",
+                navigation_allowed=matched)
+
+
 @router.post("/api/routes/plan")
-def plan_route(plan:Plan, request:APIRequest, response:Response):
+def plan_route(plan: Plan | StagePlan, request:APIRequest, response:Response):
     response.headers["Cache-Control"] = "private, no-store"
     if any(key in request.headers for key in ("forwarded", "x-forwarded-for", "x-forwarded-host",
                                                "x-forwarded-proto", "x-real-ip")):
@@ -186,4 +246,4 @@ def plan_route(plan:Plan, request:APIRequest, response:Response):
     origin=request.headers.get("origin")
     if origin and origin!=str(request.base_url).rstrip("/"):
         raise HTTPException(403)
-    return calculate(plan)
+    return calculate_stage(plan) if isinstance(plan, StagePlan) else calculate(plan)

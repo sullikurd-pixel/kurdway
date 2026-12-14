@@ -117,13 +117,16 @@ async def exercise(page):
         await page.set_viewport_size({"width": width, "height": height})
         await page.locator("#language").select_option(language)
         await ready.wait_for()
-        assert await panel.get_attribute("dir") == direction
-        assert await page.evaluate("map.getSource('kw-atlas').getData().then(d=>d.features.length>0)")
+        if not (await panel.get_attribute("dir") == direction):
+            raise RuntimeError("Wrong map direction")
+        if not (await page.evaluate("map.getSource('kw-atlas').getData().then(d=>d.features.length>0)")):
+            raise RuntimeError("Empty map source")
         await panel.locator("summary").click()
         label = await page.evaluate("""async () =>
             (await map.getSource('kw-atlas').getData()).features[0].properties.category_label""")
         await panel.locator("input").fill("zzzz_unmatched")
-        assert "0 /" in await panel.inner_text()
+        if not ("0 /" in await panel.inner_text()):
+            raise RuntimeError("Filter did not clear map")
 
         await panel.locator("input").fill(label)
         await panel.locator("div button").first.press("Enter")
@@ -194,7 +197,8 @@ async def exercise(page):
     await page.unroute("**/api/routes/plan", unavailable)
     print("GPS origin, destination, reverse routing and unavailable engine passed")
     await page.locator("#openGPS").click()
-    assert await page.locator("#gpsPanel").is_visible()
+    if not (await page.locator("#gpsPanel").is_visible()):
+        raise RuntimeError("GPS panel hidden")
     await page.locator("#gpsStart").click()
     await wait("() => gpsPoints.length > 0 && gpsWatch !== null")
     await page.locator("#gpsPause").click()
@@ -205,7 +209,8 @@ async def exercise(page):
     await wait("() => gpsWatch === null && tripEnd !== null && !map.isMoving()")
     await page.locator("#openGPS").click()
     await page.locator("#openPlan").click()
-    assert await page.locator("#planPanel").is_visible()
+    if not (await page.locator("#planPanel").is_visible()):
+        raise RuntimeError("Route panel hidden")
     await page.locator("#openPlan").click()
     await ready.wait_for()
     await page.route("**/viewport?*", lambda r: r.fulfill(status=503), times=1)
@@ -215,6 +220,47 @@ async def exercise(page):
     await panel.locator("button").click()
     await ready.wait_for()
     print("Cluster expansion, card, GPS and planning controls, retry passed")
+    # Isolated browser context, synthetic positions and directed fixture lines only.
+    await page.evaluate("clearGPS()")
+    await page.context.set_geolocation({"latitude": 60, "longitude": 9.99, "accuracy": 5})
+    trailhead, summit = [10, 60], [10.01, 60.01]
+    lines = {"access": [[9.99, 60], trailhead], "ascent": [trailhead, summit],
+             "return": [summit, [10.008, 60.003], trailhead]}
+    stages = []
+
+    async def stage_response(route):
+        payload = route.request.post_data_json
+        stage = payload["stage"]
+        stages.append(stage)
+        if payload["revision"] != "a"*64 or payload["trip_id"] != "fixture":
+            return await route.abort()
+        await route.fulfill(json={
+            "stage": stage, "geometry": {"type": "LineString", "coordinates": lines[stage]},
+            "revision": payload["revision"], "navigation_allowed": True, "duration_s": 900,
+            "distance_m": 1200, "coverage": "reviewed_line", "elevation_profile": None,
+            "validation": "reviewed_endpoints" if stage == "ascent" else "reviewed_match"
+        })
+
+    await page.route("**/api/routes/plan", stage_response)
+    await page.evaluate("""() => {
+        const stages={};
+        for(const stage of ['ascent','return'])
+            stages[stage]={stage,navigation_allowed:true,coverage:'reviewed_line'};
+        kwBeginExpedition({navigation_allowed:true,id:'fixture',revision:'a'.repeat(64),stages,
+            trailhead:[10,60],summit:[10.01,60.01]},'iq',123);
+    }""")
+    await wait("() => kwNavigation?.phase==='access' && gpsWatch!==null")
+    for destination, next_stage in ((trailhead, "ascent"), (summit, "return")):
+        for _ in range(3):
+            await asyncio.sleep(1.05)
+            await page.evaluate("""([longitude,latitude])=>window.dispatchEvent(new CustomEvent(
+                'kurdway:gps-fix',{detail:{longitude,latitude,time:Date.now(),accuracy:5}}))""", destination)
+        await page.locator("#kw-confirm-stage").click()
+        await wait("stage => kwNavigation?.active?.stage===stage", next_stage)
+    if stages != ["access", "ascent", "return"]:
+        raise RuntimeError("Stage isolation failed")
+    await page.evaluate("stopGPS()")
+    print("Synthetic access, confirmed hiking and independent return passed")
 
 
 async def relay(transport, origin, session, method, url, headers, body):
@@ -274,7 +320,8 @@ async def run(directory, check):
                         httpx.AsyncHTTPTransport(trust_env=False, retries=0) as transport):
                 browser = await pw.chromium.launch(headless=check)
                 page = await browser.new_page(service_workers="block")
-                assert (await page.request.get(origin + VIEW)).status == 403
+                if not ((await page.request.get(origin + VIEW)).status == 403):
+                    raise RuntimeError("Unauthorized access was not rejected")
 
                 async def local(route):
                     req = route.request

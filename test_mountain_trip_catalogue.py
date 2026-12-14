@@ -93,3 +93,67 @@ def test_no_automatic_publication(record):
     save(record)
     result = catalogue.find_mountain_trips("iq", 123)
     assert result["automatic_publication"] is False
+
+
+def test_independent_expedition_stages_and_changed_review(record, monkeypatch):
+    import time
+    import routing
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from pydantic import ValidationError
+
+    origin = [9.99, 60]
+    trailhead, summit = record["trailhead"], record["summit"]
+    record.update(access_verified=True, access=[origin, trailhead], ascent_duration_s=1500)
+    record["return"] = [summit, [10.008, 60.003], trailhead]
+    record["ascent"] = [[*trailhead, 50], [*summit, 200]]
+    save(record)
+    trip = catalogue.find_mountain_trips("iq", 123)["trips"][0]
+    assert "access" not in trip["stages"]
+    requests = []
+
+    def engine(plan):
+        points = [[p.lon, p.lat] for p in plan.points]
+        requests.append(points)
+        line = points if points[0] == origin else record["return"]
+        return {"geometry": {"type": "MultiLineString", "coordinates": [line]},
+                "verification": "unverified", "distance_m": 1800, "duration_s": 1300,
+                "elevation_profile": None}
+
+    monkeypatch.setattr(routing, "calculate", engine)
+    app = FastAPI()
+    app.include_router(routing.router)
+    path = "/api/routes/plan"
+
+    def payload(stage, start):
+        return dict(region="iq", mountain_osm_id=123, trip_id=trip["id"], revision=trip["revision"],
+                    stage=stage, fix=dict(lon=start[0], lat=start[1], time=time.time()*1000, accuracy=5))
+
+    with TestClient(app, base_url="http://localhost", client=("127.0.0.1", 12345)) as c:
+        access = payload("access", origin)
+        assert c.post(path, json=access, headers={"forwarded": "untrusted"}).status_code == 403
+        assert c.post(path, json=dict(access, navigation_allowed=True)).status_code == 422
+        assert c.post(path, json=payload("return", origin)).status_code == 409
+        stale = payload("access", origin)
+        stale["fix"]["time"] -= 15000
+        assert c.post(path, json=stale).status_code == 409
+        with pytest.raises(ValidationError):
+            routing.StagePlan(**dict(access, fix=dict(access["fix"], accuracy=21)))
+        for stage, start in (("access", origin), ("ascent", trailhead), ("return", summit)):
+            response = c.post(path, json=payload(stage, start))
+            assert response.status_code == 200 and "no-store" in response.headers["cache-control"]
+            result = response.json()
+            assert result["stage"] == stage and result["navigation_allowed"]
+            assert result["coverage"] == "reviewed_line"
+            if stage == "ascent":
+                assert result["duration_s"] == 1500
+                assert result["elevation_profile"]["samples"][-1]["elevation_m"] == 200
+            if stage == "return":
+                assert result["geometry"]["coordinates"] == [record["return"]]
+        assert requests == [[origin, trailhead], [summit, trailhead]]
+        record["return"] = [summit, trailhead]  # engine shortcut with matching endpoints
+        assert not c.post(path, json=payload("return", summit)).json()["navigation_allowed"]
+        record["return_verified"] = False
+        save(record)
+        assert c.post(path, json=access).status_code == 409
+        assert len(requests) == 3

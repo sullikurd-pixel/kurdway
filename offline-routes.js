@@ -12,8 +12,11 @@ function valid(r){
     return a.every(l=>Array.isArray(l)&&l.length>=2&&l.every(p=>Array.isArray(p)&&p.length===2&&
         Number.isFinite(p[0])&&Math.abs(p[0])<=180&&Number.isFinite(p[1])&&Math.abs(p[1])<=90));
 }
-function clean({id,name,savedAt,distance_m,lines}){
-    return {id,name,savedAt,distance_m,lines};
+const regions=['BAŞÛR','BAKUR','ROJAVA','ROJHELAT','OTHER'];
+function clean({id,name,savedAt,distance_m,lines,region}){
+    const item={id,name,savedAt,distance_m,lines};
+    if(regions.includes(region))item.region=region;
+    return item;
 }
 function checked(a){
     if(!Array.isArray(a)||a.length>MAX||!a.every(valid)||new Set(a.map(r=>r.id)).size!==a.length)
@@ -61,7 +64,16 @@ const copy={
     prepare:['Prepare this page for offline use','ئەم پەڕەیە بۆ بەکارهێنان بەبێ ئینتەرنێت ئامادە بکە','Vê rûpelê ji bo karanîna bê înternet amade bike'],
     export:['Export private route JSON','هەناردەکردنی ڕێڕەوی تایبەت بە JSON','Rêya taybet wek JSON derxe'],
     remove:['Delete selected route','سڕینەوەی ڕێڕەوی هەڵبژێردراو','Rêya hilbijartî jê bibe'],
-    restore:['Restore private route JSON','گەڕاندنەوەی ڕێڕەوی تایبەت لە JSON','Rêya taybet ji JSON vegerîne'],
+    restore:['Restore a route or package','گەڕاندنەوەی ڕێڕەو یان پاکەت','Rê an pakêtê vegerîne'],
+    packTitle:['Private regional route package','پاکەتی تایبەتی ڕێڕەوەکانی ناوچە','Pakêta taybet a rêyên herêmê'],
+    packNote:['Choose a label and routes. The file includes private locations. Lines only, no basemap or guidance.',
+        'ناونیشان و ڕێڕەوەکان هەڵبژێرە. فایلەکە شوێنی تایبەت لەخۆ دەگرێت. تەنها هێڵەکان، بەبێ نەخشەی بنەڕەتی یان ڕێنمایی.',
+        'Nav û rêyan hilbijêre. Di pelê de cihên taybet hene. Tenê xet, bê nexşeya bingehîn an rêberî.'],
+    packRegion:['Collection label','ناوی کۆمەڵە','Navê komê'],
+    other:['Other','هی تر','Yên din'],
+    packSelect:['Select saved routes','ڕێڕەوە پاشەکەوتکراوەکان هەڵبژێرە','Rêyên tomarkirî hilbijêre'],
+    pack:['Export package','هەناردەکردنی پاکەت','Pakêtê derxe'],
+    restoredPackage:['Package checked and restored. Safety unverified.','پاکەتەکە پشکنرا و گەڕێندرایەوە. سەلامەتی پشتڕاست نەکراوەتەوە.','Pakêt hat kontrolkirin û vegerandin. Ewlehî nehatiye piştrastkirin.'],
     confirm:['Delete this route from this browser?','ئەم ڕێڕەوە لەم وێبگەڕە بسڕیتەوە؟','Vê rêyê ji vê gerokê jê bibî?'],
     empty:['No saved route. Save one from Maps.','هیچ ڕێڕەوێک پاشەکەوت نەکراوە. لە نەخشەکان ڕێڕەوێک پاشەکەوت بکە.','Rêyek nehatiye tomarkirin. Ji nexşeyan rêyekê tomar bike.'],
     off:['GPS off','GPS ناچالاکە','GPS girtî ye'],
@@ -111,6 +123,8 @@ function list(preferred){
         by('routes').replaceChildren(...a.map(r=>new Option(r.name+' · '+(r.distance_m/1000).toFixed(2)+' km',r.id)));
         selected=a.find(r=>r.id===preferred)||a[0]||null;
         if(selected)by('routes').value=selected.id;
+        by('packRoutes').replaceChildren(...a.map(r=>new Option(r.name,r.id,false,r===selected)));
+        by('pack').disabled=!selected;
     }catch{
         selected=null;
         by('routes').replaceChildren();
@@ -144,7 +158,7 @@ function render(){
  function dot(p,color,label){const [x,y]=map(p);if(x<0||x>c.width||y<0||y>c.height)return;ctx.beginPath();ctx.fillStyle=color;ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();ctx.font='16px system-ui';ctx.fillText(label,Math.min(c.width-70,x+10),Math.max(18,y-10))}
  dot(first,'#187e47',t('start'));dot(last,'#b52f35',t('end'));
  ctx.fillStyle='#183d2d';ctx.font='20px system-ui';ctx.fillText('N ↑',12,26);
- by('details').textContent=selected.name+' · '+(selected.distance_m/1000).toFixed(2)+' km · '+
+ by('details').textContent=(selected.region?'['+(selected.region==='OTHER'?t('other'):selected.region)+'] ':'')+selected.name+' · '+(selected.distance_m/1000).toFixed(2)+' km · '+
     t(reverse?'reversed':'original')+' · '+new Date(selected.savedAt).toLocaleDateString(document.documentElement.lang)+' · '+t('unverified');
  if(!pos)return;
  const age=Date.now()-pos.t;
@@ -191,19 +205,71 @@ by('export').onclick=()=>{
     if(!selected)return;
     const blob=new Blob([JSON.stringify({format:'kurdway-private-route-v1',route:selected})],
         {type:'application/json'});
+    download(blob,'kurdway-private-route.json');
+};
+// Portable, user-labelled route collections. A checksum detects damaged files,
+// never geographic authenticity or permission to start guidance.
+const FORMAT='kurdway-region-routes-v1';
+
+async function checksum(payload){
+    const bytes=new TextEncoder().encode(JSON.stringify(payload));
+    if(bytes.length>MAXSIZE)throw Error('Package too large');
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+}
+function download(blob,name){
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');
     a.href=url;
-    a.download='kurdway-private-route.json';
+    a.download=name;
     a.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+by('pack').onclick=async()=>{
+    try{
+        const ids=new Set(Array.from(by('packRoutes').selectedOptions,o=>o.value));
+        const routes=read().filter(r=>ids.has(r.id));
+        const region=by('region').value;
+        if(!routes.length||routes.length!==ids.size||!regions.includes(region))throw Error();
+        const payload={format:FORMAT,region,coverage:'lines_only',navigation_allowed:false,
+            languages:['en','ckb','kmr'],routes};
+        const blob=new Blob([JSON.stringify({payload,sha256:await checksum(payload)})],
+            {type:'application/json'});
+        if(blob.size>MAXSIZE)throw Error();
+        download(blob,'kurdway-region-routes.json');
+    }catch{notice('error')}
 };
+async function restorePackage(value){
+    const p=value.payload;
+    if(p.format!==FORMAT||p.coverage!=='lines_only'||p.navigation_allowed!==false||
+       !regions.includes(p.region)||typeof value.sha256!=='string'||
+       await checksum(p)!==value.sha256)throw Error();
+    const routes=checked(p.routes);
+    if(!routes.length)throw Error();
+    // One atomic setItem, after validation of the whole collection. A retry is idempotent.
+    const all=read();
+    for(const route of routes){
+        const prior=all.find(r=>r.id===route.id);
+        const item={...route,region:p.region};
+        if(!prior)all.push(item);
+        else if(JSON.stringify({...prior,region:p.region})!==JSON.stringify(item))throw Error();
+    }
+    write(all);
+    return routes[0].id;
+}
 by('import').onchange=async e=>{
     try{
         const file=e.target.files[0];
         if(!file)return;
         if(file.size>MAXSIZE)throw Error();
         const value=JSON.parse(await file.text());
+        if(value?.payload?.format===FORMAT){
+            const first=await restorePackage(value);
+            stop();
+            list(first);
+            notice('restoredPackage');
+            return;
+        }
         if(value.format!=='kurdway-private-route-v1'||!valid(value.route))throw Error();
         const route={...clean(value.route),id:crypto.randomUUID()};
         write([...read(),route]);
@@ -263,7 +329,7 @@ by('prepare').onclick=async()=>{
                 }
             });
         });
-        const cache=await caches.open('kurdway-offline-route-shell-v2');
+        const cache=await caches.open('kurdway-offline-route-shell-v3');
         for(const path of ['/offline-routes','/offline-routes.js','/offline-routes.css']){
             if(!await cache.match(path))throw Error();
         }

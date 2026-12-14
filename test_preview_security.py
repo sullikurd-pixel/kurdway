@@ -126,3 +126,15 @@ def test_websocket_blocked(client):
             )
 
     assert exc.value.code == 1008
+
+
+def test_codespace_preview_only_binds_loopback(monkeypatch):
+    import platform_preview as preview
+
+    settings = {}
+    monkeypatch.setenv("CODESPACE_NAME", "test-preview")
+    monkeypatch.setenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
+    monkeypatch.setattr(preview, "app", FastAPI())
+    monkeypatch.setattr(preview.uvicorn, "run", lambda app, **kwargs: settings.update(kwargs))
+    preview.main()
+    assert settings == {"host": "127.0.0.1", "port": 8782, "proxy_headers": False}

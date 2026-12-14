@@ -1,6 +1,6 @@
 'use strict';
 const PREFIX='kurdway-offline-route-shell-';
-const CACHE=PREFIX+'v2';
+const CACHE=PREFIX+'v3';
 const SHELL=['/offline-routes','/offline-routes.js','/offline-routes.css'];
 
 self.addEventListener('install',event=>event.waitUntil((async()=>{
@@ -17,8 +17,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
         if(!await cache.match(path))throw Error('Missing offline resource');
     }
     await self.clients.claim();
-    // Only retire the previous public shell after a complete replacement.
-    await caches.delete(PREFIX+'v1');
+    // Keep the previous shell available for rollback. Private routes never enter Cache Storage.
 })()));
 
 self.addEventListener('fetch',event=>{

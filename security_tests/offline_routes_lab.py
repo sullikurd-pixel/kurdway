@@ -109,7 +109,43 @@ def exercise(page, url):
     restore()
     expect(page.locator("#notice")).to_contain_text("Check")
     require(page.locator("#routes option").count() == 2, "Invalid backup changed route store")
-    cached = page.evaluate("""async () => (await (await caches.open('kurdway-offline-route-shell-v2'))
+    page.click("#packTitle")
+    page.select_option("#region", "BAŞÛR")
+    page.select_option("#packRoutes", value=[r["id"] for r in page.evaluate(
+        "JSON.parse(localStorage.getItem('kurdway-offline-routes-v1'))")])
+    with page.expect_download() as downloaded:
+        page.click("#pack")
+    package = json.loads(downloaded.value.path().read_bytes())
+    require(len(package["payload"]["routes"]) == 2, "Wrong package size")
+    require(package["payload"]["navigation_allowed"] is False, "Imported guidance must stay disabled")
+    # Emulate an empty second browser store using only synthetic lab records.
+    store = "kurdway-offline-routes-v1"
+    page.evaluate("k=>localStorage.setItem(k,'[]')", store)
+    page.reload()
+
+    def upload(data):
+        page.set_input_files("#import", {"name": "region.json", "mimeType": "application/json",
+                                         "buffer": json.dumps(data).encode()})
+        page.wait_for_function("document.querySelector('#import').value===''")
+
+    upload({**package, "sha256": "0"*64})
+    expect(page.locator("#notice")).to_contain_text("Check")
+    require(page.evaluate("k=>localStorage.getItem(k)", store) == "[]", "Damaged package installed")
+    page.evaluate("""() => {
+        window.originalSet=Storage.prototype.setItem;
+        Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError')};
+    }""")
+    upload(package)
+    require(page.evaluate("k=>localStorage.getItem(k)", store) == "[]", "Partial package persisted")
+    page.evaluate("() => { Storage.prototype.setItem=window.originalSet }")
+    upload(package)
+    expect(page.locator("#notice")).to_contain_text("Package checked")
+    expect(page.locator("#details")).to_contain_text("BAŞÛR")
+    upload(package)
+    expect(page.locator("#routes option")).to_have_count(2)
+    require(page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Package overflow")
+    print("Private region package checksum, quota failure, restore and idempotent retry passed")
+    cached = page.evaluate("""async () => (await (await caches.open('kurdway-offline-route-shell-v3'))
         .keys()).map(r=>new URL(r.url).pathname)""")
     require(sorted(cached) == sorted(set(ASSETS) - {"/offline-routes-sw.js"}), "Unexpected cached resource")
     require(not errors, "Browser exceptions detected")

@@ -1,6 +1,9 @@
 """Reviewed mountain trip planning."""
 
+import hashlib
+import json
 from math import isfinite
+from elevation_profile import build_elevation_profile
 from trail_geometry import distance
 from trail_safety import check_lines
 
@@ -9,6 +12,8 @@ def point(value):
     if not isinstance(value, (list, tuple)) or len(value) < 2:
         raise ValueError("Invalid coordinates")
 
+    if any(type(n) not in (int, float) for n in value[:2]):
+        raise ValueError("Non-numeric coordinates")
     lon, lat = map(float, value[:2])
 
     if not (
@@ -40,7 +45,21 @@ def route_line(values):
     return line, round(meters, 1)
 
 
-def build_mountain_trip(record):
+def _reviewed_stage(record, name, line, meters):
+    """Reviewed geometry is distinct from a current condition or safety guarantee."""
+    duration = record.get(name + "_duration_s")
+    if duration is not None and (type(duration) is not int or not 0 < duration <= 31_536_000):
+        raise ValueError("Invalid documented duration")
+    return {
+        "stage": name, "geometry": {"type": "LineString", "coordinates": line},
+        "distance_m": meters, "duration_s": duration,
+        "elevation_profile": build_elevation_profile(record[name], record["source"]),
+        "coverage": "reviewed_line", "validation": "reviewed_endpoints",
+        "navigation_allowed": True, "source": record["source"]
+    }
+
+
+def build_mountain_trip(record, *, include_access=False):
 
     required = (
         "trailhead_verified",
@@ -59,7 +78,8 @@ def build_mountain_trip(record):
             ]
         }
 
-    if not record.get("source") or not record.get("safety_review"):
+    if any(not isinstance(record.get(k), str) or not record[k].strip()
+           for k in ("source", "safety_review")):
         raise ValueError("Missing review documentation")
 
     start = point(record["trailhead"])
@@ -78,7 +98,16 @@ def build_mountain_trip(record):
     if any(distance(a, b) > 10 for a, b in endpoints):
         raise ValueError("Route endpoint mismatch")
 
+    stages = {"ascent": _reviewed_stage(record, "ascent", ascent, ascent_m),
+              "return": _reviewed_stage(record, "return", descent, descent_m)}
+    if include_access and record.get("access_verified") is True:
+        access, access_m = route_line(record["access"])
+        if distance(access[-1], start) > 10:
+            raise ValueError("Access must end at the reviewed trailhead")
+        stages["access"] = _reviewed_stage(record, "access", access, access_m)
+    revision = hashlib.sha256(json.dumps(record, sort_keys=True, allow_nan=False).encode()).hexdigest()
     return {
+        "revision": revision, "stages": stages,
         "status": "reviewed_route",
         "navigation_allowed": True,
         "trailhead": start,

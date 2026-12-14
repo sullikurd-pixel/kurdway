@@ -25,13 +25,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
       - name: Configure Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
 
@@ -150,19 +150,19 @@ jobs:
           set -euo pipefail
           PYTHONPATH="$GITHUB_WORKSPACE" timeout 180 python -m pytest -q test_account_security_epoch.py test_integrated_epoch.py test_atomic_registration.py
 
-      - name: High severity static security gate
+      - name: Medium and high severity static security gate
         run: |
           /tmp/fortress-security/bin/python -m bandit \
             -r server.py routing.py platform_preview.py \
             elevation_profile.py passkey_challenge.py passkey_storage.py passkey_identity.py passkey_vault.py passkey_sessions.py passkey_service.py registration_authorization.py shared_challenge.py account_security_epoch.py member_registration_guard.py intelligence governance \
-            -lll
+            -ll
 
       - name: Atlas geographic security gate
         run: |
           set -euo pipefail
 
           /tmp/fortress-security/bin/python -m bandit \
-            atlas_*.py -ll
+            atlas_*.py mountain_trip*.py security_tests/offline_routes_lab.py -ll
 
       - name: Atlas geographic regression tests
         run: |

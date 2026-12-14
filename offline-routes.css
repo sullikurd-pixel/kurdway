@@ -14,3 +14,8 @@ h2{font-size:1.15rem;margin:0}
 #legend,footer{font-size:.875rem}
 footer{text-align:center;padding:1rem}
 [dir=rtl] p{line-height:1.9}
+details{margin-block:14px;padding-block:10px;border-block:1px solid #d5ddd4}
+summary{cursor:pointer;font-weight:650;min-height:44px;padding-block:10px}
+#packRoutes{max-width:100%;min-height:8rem}
+#packRoutes option{padding:.35rem}
+#pack{width:100%;margin-inline:0}

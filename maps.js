@@ -494,7 +494,7 @@ function kwRenderNavigation(){
             borderRadius:'10px'
         });
 
-        document.getElementById('routeStatus').after(panel);
+        document.getElementById('gpsStatus').after(panel);
     }
 
     panel.hidden=!kwNavigation;
@@ -532,12 +532,27 @@ function kwRenderNavigation(){
     };
 
     const lang=by('language').value;
-    const t=labels[lang]||labels.en;
-
+    const t=labels[lang==='kmr'?'ku':lang]||labels.en;
+    const copy=kwStageText();
+    const current=kwNavigation.active;
+    panel.dir=lang==='ckb'?'rtl':'ltr';
     panel.textContent=t[state.phase]+(
-        state.stopped?' · Stopped':
-        state.paused?' · Paused':''
+        state.stopped?' · '+copy[5]:state.paused?' · '+copy[4]:''
     );
+    if(current && !state.completed){
+        panel.append(' · '+(current.distance_m/1000).toFixed(2)+' km');
+        if(current.duration_s)panel.append(' · ≈'+Math.ceil(current.duration_s/60)+' min');
+    }
+    if(kwNavigation.pending && !state.paused && !state.stopped){
+        const nav=kwNavigation;
+        const button=document.createElement('button');
+        button.type='button';
+        button.id='kw-confirm-stage';
+        button.textContent=copy[nav.pending==='ascent'?0:1];
+        button.disabled=!!nav.controller;
+        button.onclick=()=>kwStartStage(nav,nav.arrival);
+        panel.append(button);
+    }
 
     panel.dataset.phase=state.phase;
     panel.style.borderLeft='4px solid '+colors[state.phase];
@@ -556,12 +571,15 @@ window.addEventListener('kurdway:gps-fix',e=>{
         kwNavigation.resume();
     }
 
+    const previous=kwNavigation.pending;
     kwNavigation.update(e.detail);
+    if(!previous && kwNavigation.pending)openPanel('gpsPanel');
     kwRenderNavigation();
 });
 
 window.addEventListener('kurdway:gps-stop',()=>{
 
+    kwPendingNavigation?.stop();
     kwPendingNavigation=null;
 
     if(kwNavigation){
@@ -572,6 +590,7 @@ window.addEventListener('kurdway:gps-stop',()=>{
 
 window.addEventListener('kurdway:clear-mountain-access',()=>{
 
+    kwPendingNavigation?.stop();
     kwPendingNavigation=null;
 
     if(kwNavigation){
@@ -851,38 +870,82 @@ function kwLiveRender(result){
     }
 }
 
-function kwLiveActivate(trip,accessGeometry,accessProfile=null){
+const kwStageCopy={
+    en:['Confirm arrival and start hiking','Confirm arrival and calculate return','Checking route…',
+        'No matching reviewed route. Check GPS and route availability.','Paused','Stopped'],
+    ckb:['گەیشتن پشتڕاست بکەرەوە و پیاسە دەست پێ بکە','گەیشتن پشتڕاست بکەرەوە و ڕێگای گەڕانەوە بژمێرە','پشکنینی ڕێڕەو…',
+        'ڕێڕەوی پشتڕاستکراو نەدۆزرایەوە. GPS و بەردەستبوونی ڕێڕەو بپشکنە.','ڕاگیراوە','کۆتایی هات'],
+    kmr:['Gihîştinê piştrast bike û dest bi meşê bike','Gihîştinê piştrast bike û rêya vegerê hesab bike','Rê tê kontrolkirin…',
+        'Rêya pejirandî nehat dîtin. GPS û hebûna rêyê kontrol bike.','Rawestiyaye','Qediya']
+};
+function kwStageText(){
+    const lang=by('language').value;
+    return kwStageCopy[lang==='ku'?'kmr':lang] || kwStageCopy.en;
+}
 
-    kwLiveClear();
-
+async function kwStartStage(nav,fix){
+    const initial=!nav.active;
+    const valid=()=>!nav.stopped && !nav.paused && !document.hidden && gpsAllowed() &&
+        (initial ? kwPendingNavigation===nav && tripStart===null :
+            kwNavigation===nav && gpsWatch!==null && tripEnd===null);
+    if(!valid())return;
+    gpsStatus(kwStageText()[2]);
     try{
-
-        const Motor=window.KurdwayLiveNavigation;
-
-        if(typeof Motor!=='function')return;
-
-        kwETA=typeof window.KurdwayNavigationETA==='function'?new window.KurdwayNavigationETA():null;
-        kwLiveTrip={
-            engines:{
-                access:new Motor(accessGeometry),
-                ascent:new Motor(trip.ascent),
-                return:new Motor(trip.return)
-            },
-            elevation:{
-                access:kwCreateElevation(accessProfile),
-                ascent:null,
-                return:null
-            },
-            phase:'access',
-            received:0
-        };
-
-        kwLiveRender({status:'waiting'});
-
-    }catch(error){
-
-        console.warn('Live distance unavailable');
+        const pending=nav.calculate(fix);
+        kwRenderNavigation();
+        const stage=await pending;
+        if(!valid())return;
+        const engine=new window.KurdwayLiveNavigation(stage.geometry);
+        const source=map.getSource('kw-trail-'+stage.stage);
+        if(!source)throw Error('Layer unavailable');
+        source.setData({type:'Feature',properties:{},geometry:stage.geometry});
         kwLiveClear();
+        kwETA=new window.KurdwayNavigationETA();
+        kwLiveTrip={engines:{[stage.stage]:engine},
+            elevation:{[stage.stage]:kwCreateElevation(stage.elevation_profile)},
+            phase:stage.stage,received:0};
+        nav.phase=stage.stage;
+        nav.active=stage;
+        nav.pending=null;
+        nav.arrival=null;
+        nav.count=0;
+        kwPendingNavigation=null;
+        kwNavigation=nav;
+        kwLiveRender({status:'waiting'});
+        if(initial)startGPS();
+        else if(stage.stage==='return')startReturn();
+        else gpsStatus('');
+        kwRenderNavigation();
+    }catch{
+        if(valid()){
+            gpsStatus(kwStageText()[3]);
+            if(initial)kwPendingNavigation=null;
+            kwRenderNavigation();
+        }
+    }
+}
+
+function kwBeginExpedition(trip,region,id){
+    if(tripStart!==null || !gpsAllowed())return;
+    kwPendingNavigation?.stop();
+    openPanel('gpsPanel');
+    gpsStatus(kwStageText()[2]);
+    try{
+        const nav=new window.KurdwayExpedition(trip,region,id);
+        kwPendingNavigation=nav;
+        const failed=()=>{
+            if(kwPendingNavigation!==nav)return;
+            kwPendingNavigation=null;
+            gpsStatus(kwStageText()[3]);
+        };
+        navigator.geolocation.getCurrentPosition(pos=>{
+            if(kwPendingNavigation!==nav)return;
+            const {longitude,latitude,accuracy}=pos.coords;
+            kwStartStage(nav,{longitude,latitude,accuracy,time:pos.timestamp});
+        },failed,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+    }catch{
+        kwPendingNavigation=null;
+        gpsStatus(kwStageText()[3]);
     }
 }
 
@@ -958,6 +1021,8 @@ setInterval(()=>{
 
 
 function releaseWatch(){
+    kwPendingNavigation?.stop();
+    kwPendingNavigation=null;
     kwETAReset();
     if(kwNavigation){
         kwNavigation.pause();
@@ -1353,32 +1418,7 @@ function showProfile(f){
 
                     if(tripStart!==null)return;
 
-                    kwPendingNavigation=null;
-
-                    if(typeof window.KurdwaySmartNavigation==='function'){
-                        try{
-                            kwPendingNavigation={
-                                motor:new window.KurdwaySmartNavigation(trip),
-                                trip:trip,
-                                trailhead:trailhead.slice()
-                            };
-                        }catch(error){
-                            console.warn('Smart navigation unavailable');
-                        }
-                    }
-
-                    window.dispatchEvent(
-                        new CustomEvent(
-                            'kurdway:navigate-place',
-                            {
-                                detail:{
-                                    coordinates:trailhead.slice(),
-                                    title:trip.name + ' · Trailhead',
-                                    kind:'MountainTrailhead'
-                                }
-                            }
-                        )
-                    );
+                    kwBeginExpedition(trip,region,Number(osmId));
                 };
             }
 

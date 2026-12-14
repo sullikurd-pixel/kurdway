@@ -41,6 +41,18 @@
       <button id="export" disabled>Export private route JSON</button>
       <button id="remove" disabled>Delete selected route</button>
     </div>
+    <details>
+      <summary id="packTitle">Private regional route package</summary>
+      <p id="packNote">Choose a label and routes. The file includes private locations. Lines only, no basemap or guidance.</p>
+      <label id="packRegion" for="region">Collection label</label>
+      <select id="region">
+        <option value="OTHER" id="other">Other</option>
+        <option>ROJHELAT</option><option>BAŞÛR</option><option>BAKUR</option><option>ROJAVA</option>
+      </select>
+      <label id="packSelect" for="packRoutes">Select saved routes</label>
+      <select multiple size="4" id="packRoutes"></select>
+      <button id="pack">Export package</button>
+    </details>
     <label for="import" id="restore">Restore private route JSON</label>
     <input id="import" type="file" accept=".json,application/json">
     <p id="notice" role="status"></p>

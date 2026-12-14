@@ -15,7 +15,7 @@ ROOT = (
 REGIONS = {"ir", "iq", "tr", "sy"}
 
 
-def find_mountain_trips(region, mountain_osm_id):
+def find_mountain_trips(region, mountain_osm_id, *, include_access=False):
 
     if region not in REGIONS:
         raise ValueError("Invalid region")
@@ -47,7 +47,7 @@ def find_mountain_trips(region, mountain_osm_id):
             if record.get("published") is not True:
                 continue
 
-            trip = build_mountain_trip(record)
+            trip = build_mountain_trip(record, include_access=include_access)
 
             if trip.get("navigation_allowed") is True:
 

@@ -233,43 +233,8 @@ el('calculateRoute').onclick=async()=>{
         request=null;
         refresh();
 
-        // KURDWAY V12 AUTO FOLLOW
+        // A generic route is a planning preview, never expedition authority.
 
-        if(
-            kwAccessTarget
-            && route
-            && points.length===2
-            && distance(
-                [points[1].lon,points[1].lat],
-                kwAccessTarget
-            )<1
-            && gpsAllowed()
-            && tripStart===null
-            && tripEnd===null
-            && gpsWatch===null
-        ){
-            const follow=el('followRoute');
-
-            if(follow&&!follow.disabled&&!follow.hidden){
-
-                if(
-                    kwPendingNavigation &&
-                    distance(
-                        kwPendingNavigation.trailhead,
-                        kwAccessTarget
-                    )<1
-                ){
-                    kwNavigation=kwPendingNavigation.motor;
-                    kwLiveActivate(kwPendingNavigation.trip,route.geometry,route.elevation_profile);
-                    kwRenderNavigation();
-                }
-
-                kwPendingNavigation=null;
-
-                follow.click();
-
-            }
-        }
     }
  }
 

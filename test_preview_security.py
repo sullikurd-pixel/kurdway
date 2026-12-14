@@ -137,4 +137,4 @@ def test_codespace_preview_only_binds_loopback(monkeypatch):
     monkeypatch.setattr(preview, "app", FastAPI())
     monkeypatch.setattr(preview.uvicorn, "run", lambda app, **kwargs: settings.update(kwargs))
     preview.main()
-    assert settings == {"host": "127.0.0.1", "port": 8782, "proxy_headers": False}
+    assert settings == {"host": "127.0.0.1", "port": 8782, "proxy_headers": False, "access_log": False}

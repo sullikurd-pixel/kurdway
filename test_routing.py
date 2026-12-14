@@ -31,10 +31,12 @@ def test_geometry_and_units():
 def test_invalid_shape(shape):
     with pytest.raises(ValueError): decode_shape(shape)
 
-def test_engine_disabled(monkeypatch):
+def test_engine_disabled(monkeypatch, member_session):
     monkeypatch.delenv("KURDWAY_VALHALLA_ENABLED",raising=False)
     app=FastAPI();app.include_router(router)
     with TestClient(app,base_url="http://localhost",client=("127.0.0.1",12345)) as c:
+        c.headers["origin"]="http://localhost"
+        c.cookies.set("kurdway_customer",member_session,path="/api")
         data={"points":[{"lat":36,"lon":44},{"lat":36.1,"lon":44.1}]}
         assert c.post("/api/routes/plan",json=data).status_code==503
         assert c.post("/api/routes/plan",json=data,headers={"Origin":"https://other.invalid"}).status_code==403
@@ -54,12 +56,14 @@ def test_route_must_reach_each_requested_stop_in_order():
         waypoint_offsets([[a, b]], plan, separate_legs=False)
 
 
-def test_route_request_privacy_and_validation(monkeypatch):
+def test_route_request_privacy_and_validation(monkeypatch, member_session):
     import routing
     app = FastAPI()
     app.include_router(router)
-    monkeypatch.setattr(routing, "calculate", lambda plan: {"verification": "unverified"})
+    monkeypatch.setattr(routing, "calculate", lambda plan: {"verification": "unverified", "geometry":{"type":"LineString","coordinates":[[44,36],[44.1,36.1]]}})
     with TestClient(app, base_url="http://localhost", client=("127.0.0.1", 12345)) as c:
+        c.headers["origin"]="http://localhost"
+        c.cookies.set("kurdway_customer",member_session,path="/api")
         data = {"points": [{"lat": 36, "lon": 44}, {"lat": 36.1, "lon": 44.1}]}
         assert "no-store" in c.post("/api/routes/plan", json=data).headers["cache-control"]
         assert c.post("/api/routes/plan", json=data, headers={"Forwarded": "for=localhost"}).status_code == 403

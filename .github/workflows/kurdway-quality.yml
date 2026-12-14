@@ -58,7 +58,7 @@ jobs:
         run: python -u governance/quality_gate.py
 
       - name: Authentication regression
-        run: python -m pytest -q test_admin.py test_otp_edges.py test_preview_security.py test_mountain_trip_catalogue.py test_offline_routes.py
+        run: python -m pytest -q test_admin.py test_otp_edges.py test_preview_security.py test_mountain_trip_catalogue.py test_offline_routes.py test_api_v1.py test_routing.py
 
       - name: Production release status
         run: |

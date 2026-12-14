@@ -8,10 +8,12 @@ import os
 from typing import Literal
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import URLError
-from fastapi import APIRouter, HTTPException, Request as APIRequest, Response
+from fastapi import APIRouter, HTTPException, Request as APIRequest
 from pydantic import BaseModel, Field, ConfigDict
 
-router = APIRouter()
+import api_access
+
+router = APIRouter(route_class=api_access.MemberRoute)
 MAX_RESPONSE = 8 * 1024 * 1024
 
 class Point(BaseModel):
@@ -144,9 +146,14 @@ def calculate_brouter(plan):
     from urllib.parse import urlencode
     params = urlencode({"lonlats":"|".join(f"{p.lon},{p.lat}" for p in plan.points),
                         "profile":BROUTER_PROFILES[plan.activity],"alternativeidx":"0","format":"geojson"})
-    req = Request("http://127.0.0.1:17777/brouter?" + params)
+    # Never place coordinates in a URL. GET-only engines must fail closed.
+    req = Request("http://127.0.0.1:17777/brouter", data=params.encode("ascii"),
+                  headers={"Content-Type": "application/x-www-form-urlencoded",
+                           "Cache-Control": "no-store", "Accept": "application/geo+json, application/vnd.geo+json"})
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=25) as response:
+            if response.status != 200:
+                raise ValueError("Incomplete BRouter response")
             raw = response.read(MAX_RESPONSE+1)
         if len(raw)>MAX_RESPONSE:
             raise ValueError("Response too large")
@@ -233,17 +240,40 @@ def calculate_stage(plan):
                 navigation_allowed=matched)
 
 
+def _revalidate(plan, result):
+    from trail_safety import check_lines, check_waypoints
+    from mountain_trip_catalogue import find_mountain_trips
+    if isinstance(plan, Plan):
+        check_waypoints(plan)
+        result["verification"] = "unverified"
+        result["navigation_allowed"] = False
+    else:
+        catalogue = find_mountain_trips(plan.region, plan.mountain_osm_id, include_access=True)
+        if not catalogue["navigation_allowed"] or not any(
+                t["id"] == plan.trip_id and t["revision"] == plan.revision
+                and t["navigation_allowed"] is True for t in catalogue["trips"]):
+            raise HTTPException(409)
+        _current_fix(plan.fix)
+        check_lines([[[plan.fix.lon, plan.fix.lat]] * 2])
+        if result.get("navigation_allowed") is not True:
+            raise HTTPException(409)
+    geometry = result["geometry"]
+    check_lines([geometry["coordinates"]] if geometry["type"] == "LineString"
+                else geometry["coordinates"])
+
+
+@router.post("/api/v1/routes/plan")
 @router.post("/api/routes/plan")
-def plan_route(plan: Plan | StagePlan, request:APIRequest, response:Response):
-    response.headers["Cache-Control"] = "private, no-store"
-    if any(key in request.headers for key in ("forwarded", "x-forwarded-for", "x-forwarded-host",
-                                               "x-forwarded-proto", "x-real-ip")):
-        raise HTTPException(403)
-    if not request.client or request.client.host not in ("127.0.0.1","::1"):
-        raise HTTPException(403)
-    if len(request.headers.getlist("origin")) > 1:
-        raise HTTPException(403)
-    origin=request.headers.get("origin")
-    if origin and origin!=str(request.base_url).rstrip("/"):
-        raise HTTPException(403)
-    return calculate_stage(plan) if isinstance(plan, StagePlan) else calculate(plan)
+def plan_route(plan: Plan | StagePlan, request: APIRequest):
+    if not api_access.engine.acquire(blocking=False):
+        raise HTTPException(429)
+    try:
+        result = calculate_stage(plan) if isinstance(plan, StagePlan) else calculate(plan)
+        _revalidate(plan, result)
+        if api_access.principal(request) != request.state.member:
+            raise HTTPException(401)
+        if isinstance(plan, StagePlan):
+            _current_fix(plan.fix)
+        return result
+    finally:
+        api_access.engine.release()

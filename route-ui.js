@@ -183,9 +183,19 @@ el('calculateRoute').onclick=async()=>{
  invalidate();el('buildEndpoints').hidden=true;const gen=revision;const ctrl=new AbortController();request=ctrl;refresh();msg('Calculating on local routing engine…');
  const timer=setTimeout(()=>ctrl.abort(),30000);
  try{
- const res=await fetch('/api/routes/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points,activity:el('routeActivity').value}),signal:ctrl.signal,credentials:'omit',cache:'no-store',redirect:'error'});
+ const res=await fetch('/api/routes/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points,activity:el('routeActivity').value}),signal:ctrl.signal,credentials:'same-origin',cache:'no-store',redirect:'error'});
  const data=await res.json();
  if(gen!==revision)return;
+ if(data.code){
+    const labels={
+        session_required:['Sign in to plan a route.','بۆ دانانی ڕێڕەو بچۆ ژوورەوە.','Ji bo plansazkirina rêyê têkeve.'],
+        rate_limited:['Too many requests. Try again later.','داواکاری زۆرە. دواتر هەوڵ بدەرەوە.','Daxwaz pir in. Paşê dîsa biceribîne.'],
+        unavailable:['Route unavailable.','ڕێڕەو بەردەست نییە.','Rê berdest nîne.']
+    };
+    const lang=el('language').value;
+    const message=Object.hasOwn(labels,data.code)?labels[data.code]:labels.unavailable;
+    throw Error(message[lang==='ckb'?1:['ku','kmr'].includes(lang)?2:0]);
+ }
  if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Route request failed');
  if(data.verification!=='unverified'||data.geometry?.type!=='MultiLineString'
     ||!Number.isFinite(data.distance_m)||data.distance_m<=0

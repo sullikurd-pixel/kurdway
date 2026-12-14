@@ -80,3 +80,18 @@ def test_high_risk_vulnerability_policy():
 
     assert release["critical_vulnerabilities_allowed"] == 0
     assert release["high_vulnerabilities_allowed"] == 0
+
+
+def test_local_qa_reserve_and_growth():
+    from governance.quality_gate import check_budget, MIB
+    check_budget([2400*MIB, 2400*MIB], 1024*MIB, 479*MIB)
+    for disk, memory, growth in ((2299, 2048, 0), (4096, 1023, 0), (4096, 4096, 480)):
+        with pytest.raises(RuntimeError):
+            check_budget([4096*MIB, disk*MIB], memory*MIB, growth*MIB)
+
+
+def test_local_qa_rejects_subprocess_failure():
+    import sys
+    from governance.quality_gate import execute
+    with pytest.raises(RuntimeError):
+        execute([sys.executable, "-c", "raise SystemExit(1)"], 5)

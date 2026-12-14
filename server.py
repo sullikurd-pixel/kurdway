@@ -8,6 +8,7 @@ from geography import router as geography_router, init_geography
 from places_catalogue import router as places_router, initialize_places
 from weather import router as weather_router
 from routing import router as routing_router
+from api_access import router as member_router
 from admin import router as admin_router
 from account import router as account_router
 from customer import router as customer_router
@@ -39,6 +40,7 @@ app.include_router(search_router)
 app.include_router(places_router)
 app.include_router(weather_router)
 app.include_router(routing_router)
+app.include_router(member_router)
 from trail_catalogue import router as trail_router
 app.include_router(trail_router)
 

@@ -95,7 +95,7 @@ def test_no_automatic_publication(record):
     assert result["automatic_publication"] is False
 
 
-def test_independent_expedition_stages_and_changed_review(record, monkeypatch):
+def test_independent_expedition_stages_and_changed_review(record, monkeypatch, member_session):
     import time
     import routing
     from fastapi import FastAPI
@@ -130,6 +130,8 @@ def test_independent_expedition_stages_and_changed_review(record, monkeypatch):
                     stage=stage, fix=dict(lon=start[0], lat=start[1], time=time.time()*1000, accuracy=5))
 
     with TestClient(app, base_url="http://localhost", client=("127.0.0.1", 12345)) as c:
+        c.headers["origin"]="http://localhost"
+        c.cookies.set("kurdway_customer",member_session,path="/api")
         access = payload("access", origin)
         assert c.post(path, json=access, headers={"forwarded": "untrusted"}).status_code == 403
         assert c.post(path, json=dict(access, navigation_allowed=True)).status_code == 422
@@ -152,7 +154,7 @@ def test_independent_expedition_stages_and_changed_review(record, monkeypatch):
                 assert result["geometry"]["coordinates"] == [record["return"]]
         assert requests == [[origin, trailhead], [summit, trailhead]]
         record["return"] = [summit, trailhead]  # engine shortcut with matching endpoints
-        assert not c.post(path, json=payload("return", summit)).json()["navigation_allowed"]
+        assert c.post(path, json=payload("return", summit)).status_code == 409
         record["return_verified"] = False
         save(record)
         assert c.post(path, json=access).status_code == 409

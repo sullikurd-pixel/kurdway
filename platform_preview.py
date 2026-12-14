@@ -42,5 +42,5 @@ def main():
         if middleware.cls is TrustedHostMiddleware:
             middleware.kwargs["allowed_hosts"]=["localhost","127.0.0.1",host]
     print("PRIVATE port only. Admin, accounts and writes disabled in preview.",flush=True)
-    uvicorn.run(ReadOnlyPreview(app),host="127.0.0.1",port=8782,proxy_headers=False)
+    uvicorn.run(ReadOnlyPreview(app),host="127.0.0.1",port=8782,proxy_headers=False,access_log=False)
 if __name__=="__main__":main()

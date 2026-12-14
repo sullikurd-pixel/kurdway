@@ -196,7 +196,7 @@
             try{
                 const res=await fetch('/api/routes/plan',{
                     method:'POST',headers:{'Content-Type':'application/json'},
-                    cache:'no-store',credentials:'omit',redirect:'error',signal:ctrl.signal,
+                    cache:'no-store',credentials:'same-origin',redirect:'error',signal:ctrl.signal,
                     body:JSON.stringify({...this.reference,stage,fix:{
                         lon:fix.longitude,lat:fix.latitude,accuracy:fix.accuracy,time:fix.time
                     }})

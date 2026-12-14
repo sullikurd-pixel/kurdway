@@ -31,17 +31,13 @@ async def route_request(app,scope,receive,send):
                 while True:
                     m=await receive()
                     if m["type"]!="http.request":return
-                    body.extend(m.get("body",b""))
-                    if len(body)>8192:return await reject(scope,receive,send,413,"Route request too large")
+                    part=m.get("body",b"")
+                    if len(body)+len(part)>8192:return await reject(scope,receive,send,413,"Route request too large")
+                    body.extend(part)
                     if not m.get("more_body"):break
             p=Plan.model_validate_json(body)
         except (ValidationError,ValueError,TimeoutError):
             return await reject(scope,receive,send,422,"Invalid route request")
-        # Dispatch to existing endpoint without credentials; validated origin translated
-        # only for this fixed stateless route. All other preview paths remain unchanged.
-        from routing import calculate_brouter
-        from fastapi import HTTPException
-        try:
-            result=await asyncio.to_thread(calculate_brouter,p)
-        except HTTPException as e:return await reject(scope,receive,send,e.status_code,e.detail)
-        await JSONResponse(result,headers={"Cache-Control":"no-store"})(scope,receive,send)
+        # A forwarded read-only preview has no member authentication boundary.
+        # It must never bypass the local member router, even for a valid Plan.
+        return await reject(scope,receive,send,403,"access_denied")

@@ -200,4 +200,4 @@ def test_cache_version():
 
     source = (ROOT / "maps-sw.js").read_text()
 
-    assert "kurdway-map-shell-v25" in source
+    assert "kurdway-map-shell-v26" in source

@@ -84,3 +84,48 @@ rejects optimized Python. No findings were suppressed.
 For trail reconstruction, start from the matching raw extracts. The Iraq
 staging extract has 61,687 ways but only one node. Preserve missing references
 as unresolved and estimate temporary index space before a full import.
+
+## Private trail research
+
+The trail index reads the original PBF files and their local acquisition manifests.
+Run with pyosmium 4.3.2 installed in the local development environment.
+The standard CI tests exercise synthetic streams without installing pyosmium.
+
+```bash
+set -e
+.venv/bin/python atlas_trail_index.py
+.venv/bin/python atlas_trail_index.py --check
+```
+
+The first command creates one private SQLite file per source digest in
+`~/KURDWAY/geodata/processed`. Existing completed files are checked and
+reused. The second command only audits existing snapshots. It compares up
+to 32 indexed lines per extract with independent way and node passes, checks
+SQLite and R-tree integrity, and reports relation states. Store the printed
+digests with the acquisition manifests in a trusted backup. Source hashes
+establish consistency with the local manifest, not independent authenticity.
+
+Each indexed point requires 16 bytes for the node reference and signed
+longitude and latitude in ten-millionths of a degree. Source files retain
+the original tags. A 640 MiB SQLite cap per extract, 128 MiB working margin
+and 2 GiB free-space reserve apply. Interrupted builds never replace a
+completed snapshot. An interrupted country import may need to restart.
+The compact index replaces neither the original data nor the older routing
+databases. No new public endpoint reads this data.
+
+Use candidates for bounding-box overlaps. Use way_geometry for exact node
+order and mapped distance. Connectivity measures shared node IDs on whole
+candidate ways, including portions outside the search rectangle. Its default
+window includes at most 200 lines and 50,000 references. A truncated window
+has complete_window set to false. Separate source snapshots can overlap.
+Never sum their observations as a count of unique regional identities.
+
+Relation reconstruction uses member order and explicit forward/backward
+roles. Unmarked ways can reverse only to connect shared node IDs. Missing
+ways, unsupported roles and nested relations remain unresolved. Disconnected
+parts remain separate. An explicit area with a closed, simple ring of at most 512 positions
+can be read as a polygon. Open, crossing or ambiguous rings stay in review.
+Areas are excluded from the line index. Multipolygon assembly is pending.
+A connected sequence does not establish legal access, a documented start,
+direction of permitted travel, an accessible path or a safe route. These
+research records must stay outside the GPS routing adapters.

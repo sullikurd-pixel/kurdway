@@ -85,3 +85,135 @@ def trail_inventory(lines):
         "coverage_complete": False,
         "public_release_approved": False
     }
+
+
+def _orient_members(parts, reversible):
+    """Find a continuous traversal in source order using shared node IDs only."""
+    # A two-state dynamic program retains both orientations until later members
+    # resolve ambiguity. Explicit forward/backward roles have already been applied.
+    paths = []
+    for index, ids in enumerate(parts):
+        choices = {}
+        for reverse in ((False, True) if reversible[index] else (False,)):
+            if not index:
+                choices[reverse] = None
+                continue
+            start = ids[-1] if reverse else ids[0]
+            previous = parts[index-1]
+            for prior in paths[-1]:
+                if (previous[0] if prior else previous[-1]) == start:
+                    choices[reverse] = prior
+                    break
+        if not choices:
+            return parts, False
+        paths.append(choices)
+    reverse = next(iter(paths[-1]))
+    oriented = list(parts)
+    for index in reversed(range(len(parts))):
+        if reverse:
+            oriented[index] = parts[index][::-1]
+        reverse = paths[index][reverse]
+    return oriented, True
+
+
+def _route_parts(members, ways, nodes):
+    """Keep member order and explicit roles. Never bridge gaps by proximity."""
+    from trail_geometry import inspect_geometry
+
+    parts = []
+    reversible = []
+    unresolved = []
+    points = 0
+    for index, (kind, ref, role) in enumerate(members):
+        if kind == "n":
+            # A stop or label node is not evidence of a trailhead or a line.
+            continue
+        if kind != "w" or role not in ("", "forward", "backward"):
+            unresolved.append(index)
+            continue
+        ids = ways.get(ref, ())
+        if len(ids) < 2 or any(node not in nodes for node in ids):
+            unresolved.append(index)
+            continue
+        if role == "backward":
+            ids = ids[::-1]
+        points += len(ids)
+        if points > 100_000:
+            return None, "point_budget", ()
+        parts.append(ids)
+        reversible.append(role == "")
+
+    if unresolved or not parts:
+        return None, "unresolved" if unresolved else "no_ways", tuple(unresolved)
+
+    # Even coincident coordinates can represent different bridges or levels.
+    parts, connected = _orient_members(parts, reversible)
+    lines = [[nodes[node] for node in part] for part in parts]
+    if any(len(set(line)) < 2 for line in lines):
+        return None, "degenerate", ()
+    geometry = ({"type": "LineString", "coordinates": lines[0]} if len(lines) == 1
+                else {"type": "MultiLineString", "coordinates": lines})
+    inspect_geometry(geometry)
+    return geometry, "ordered" if connected else "disconnected", ()
+
+
+def route_observations(path, expected_sha256):
+    """Read one trusted OSM extract for private research. Requires pyosmium."""
+    import osmium
+    from atlas_data_sources import digest
+    from atlas_file_security import safe_file
+
+    path = safe_file(path)
+    if path.resolve() != path.absolute() or digest(path) != expected_sha256:
+        raise ValueError("Unexpected trail source")
+
+    def entities(kind, selector):
+        return osmium.FileProcessor(path, kind).with_filter(selector)
+
+    relations = {}
+    references = set()
+    total = 0
+    routes = osmium.filter.TagFilter(*(("route", tag) for tag in GROUPS["route"]))
+    for relation in entities(osmium.osm.RELATION, routes):
+        total += len(relation.members)
+        if total > 250_000 or len(relations) >= 20_000:
+            raise ValueError("Relation budget exceeded")
+        if relation.id in relations:
+            raise ValueError("Duplicate relation")
+        members = tuple((m.type, m.ref, m.role) for m in relation.members)
+        relations[relation.id] = members
+        references.update(ref for kind, ref, _ in members if kind == "w")
+
+    # A trail-only tag filter would discard untagged and road members.
+    ways = {}
+    wanted = set()
+    total = 0
+    if references:
+        for way in entities(osmium.osm.WAY, osmium.filter.IdFilter(references)):
+            total += len(way.nodes)
+            if total > 2_000_000:
+                raise ValueError("Node reference budget exceeded")
+            if way.id in ways:
+                raise ValueError("Duplicate way")
+            ways[way.id] = tuple(n.ref for n in way.nodes)
+            wanted.update(ways[way.id])
+
+    nodes = {}
+    if wanted:
+        for node in entities(osmium.osm.NODE, osmium.filter.IdFilter(wanted)):
+            if node.id in nodes:
+                raise ValueError("Duplicate node")
+            if node.location.valid():
+                nodes[node.id] = (node.lon, node.lat)
+
+    if digest(path) != expected_sha256:
+        raise ValueError("Trail source changed during reconstruction")
+    for identity, members in relations.items():
+        geometry, state, unresolved = _route_parts(members, ways, nodes)
+        yield {
+            "relation_id": identity, "members": members,
+            "source_sha256": expected_sha256, "geometry": geometry,
+            "state": state, "unresolved_member_indices": unresolved,
+            "navigation_allowed": False, "trailhead_verified": False,
+            "safety_verified": False, "public_release_approved": False,
+        }

@@ -43,3 +43,24 @@ def test_rate_limit_not_retried(monkeypatch):
     monkeypatch.setattr(geography.time,"sleep",lambda _: pytest.fail("unexpected retry"))
     with pytest.raises(HTTPError):
         geography.download("iq")
+
+
+def test_initial_catalogue_keeps_imported_peak(monkeypatch, tmp_path):
+    import json
+    import sqlite3
+    from contextlib import closing
+
+    import geography
+
+    database = tmp_path / "peaks.sqlite3"
+    monkeypatch.setattr(geography, "connect", lambda: sqlite3.connect(database))
+    geography.init_geography()
+    with closing(sqlite3.connect(database)) as db, db:
+        ident, tags = db.execute("SELECT osm_id, tags FROM geographic_peaks").fetchone()
+        assert ident == 2486439408
+        assert json.loads(tags)["alt_name"] == "Halgurd"
+    geography.store("iq", {"elements": [peak(ident)]})
+    geography.init_geography()
+    with closing(sqlite3.connect(database)) as db:
+        tags, = db.execute("SELECT tags FROM geographic_peaks").fetchone()
+        assert json.loads(tags)["name"] == "Test peak"

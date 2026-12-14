@@ -17,6 +17,17 @@ BOXES = {"iq": (34.5,42,37.5,46.5), "ir": (33,44.5,38.5,48.5),
 LIMIT = 2500
 router = APIRouter()
 
+# OpenStreetMap contributors (ODbL), node 2486439408, version 20.
+# https://www.openstreetmap.org/node/2486439408
+HALGURD = ("iq", 2486439408, 36.7411141, 44.8613873, {
+    "name": "لووتکەی چیای هەڵگورد",
+    "name:en": "Hallgurd mountain",
+    "name:ckb": "لووتکەی چیای هەڵگورد",
+    "name:ku": "Lûtkey Çiyay Hellgurd",
+    "alt_name": "Halgurd",
+    "ele": "3607",
+}, "2024-02-17T18:59:14Z")
+
 def init_geography():
     with closing(connect()) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS geographic_peaks (
@@ -24,6 +35,13 @@ def init_geography():
             latitude REAL NOT NULL, longitude REAL NOT NULL,
             tags TEXT NOT NULL, fetched_at TEXT NOT NULL,
             PRIMARY KEY(region, osm_id))""")
+        region, osm_id, latitude, longitude, tags, source_timestamp = HALGURD
+        db.execute(
+            """INSERT INTO geographic_peaks VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(region, osm_id) DO NOTHING""",
+            (region, osm_id, latitude, longitude,
+             json.dumps(tags, ensure_ascii=False), source_timestamp),
+        )
 
 def normalize(data, region):
     if region not in BOXES or data.get("remark"):

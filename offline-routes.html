@@ -1,1 +1,51 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KURDWAY Offline Routes</title><link rel="stylesheet" href="/offline-routes.css"></head><body><main><header><a href="/maps">← KURDWAY Maps</a><small>by Sulli Kurd</small></header><h1>Offline routes</h1><p>Saved route lines only. No background map, live weather, rescue connection, automatic rerouting or verified trail safety. Carry an independent map and navigation equipment.</p><p id="cache" role="status">Offline availability not checked.</p><button id="prepare">Prepare this page for offline use</button><section><label for="routes">Saved routes on this device</label><select id="routes"></select><button id="remove">Delete selected route</button><button id="reverse">Reverse route view</button><button id="export">Export private route JSON</button><label for="import">Restore private route JSON</label><input id="import" type="file" accept=".json,application/json"><p id="details"></p></section><section><canvas id="plot" width="640" height="480" aria-label="Schematic route line without basemap"></canvas><p>North up · route line only · not a topographic map</p><button id="gps">Start GPS</button><button id="stop">Stop GPS</button><p id="position" role="status">GPS off</p><p id="notice" role="status"></p></section><p>Routes remain in browser storage until deleted or cleared by the device. Export a copy before travel. Keep this page visible while using GPS.</p></main><script src="/offline-routes.js" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>KURDWAY Offline Routes</title>
+  <link rel="stylesheet" href="/offline-routes.css">
+  <script src="/offline-routes.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <a href="/maps" dir="ltr">KurdWay</a>
+    <select id="locale" aria-label="Language · زمان · Ziman">
+      <option value="en">English</option>
+      <option value="ckb">سۆرانی</option>
+      <option value="kmr">Kurmancî</option>
+    </select>
+  </header>
+  <h1 id="heading">Offline routes</h1>
+  <p id="limits">Saved lines only. No basemap, weather, rescue connection, automatic rerouting or safety verification. Carry a separate map and navigation equipment.</p>
+  <section>
+    <label for="routes" id="saved">Saved routes on this device</label>
+    <select id="routes"></select>
+    <p id="details" aria-live="polite"></p>
+    <canvas id="plot" width="640" height="480" aria-label="Schematic route line without basemap"></canvas>
+    <p id="legend">North up · route line only · no basemap</p>
+    <div class="actions">
+      <button id="gps" disabled>Start GPS</button>
+      <button id="stop" disabled>Stop GPS</button>
+      <button id="reverse" disabled>Reverse route view</button>
+    </div>
+    <p id="position" role="status">GPS off</p>
+  </section>
+  <section>
+    <h2 id="storage">Private storage</h2>
+    <p id="privacy">Routes remain in browser storage until deleted or cleared by the device. Export a copy before travel. Keep this page visible while using GPS.</p>
+    <button id="prepare">Prepare this page for offline use</button>
+    <p id="cache" role="status">Offline availability not checked.</p>
+    <div class="actions">
+      <button id="export" disabled>Export private route JSON</button>
+      <button id="remove" disabled>Delete selected route</button>
+    </div>
+    <label for="import" id="restore">Restore private route JSON</label>
+    <input id="import" type="file" accept=".json,application/json">
+    <p id="notice" role="status"></p>
+  </section>
+  <footer dir="ltr">Founded &amp; Developed by Sulli Kurd.</footer>
+</main>
+</body>
+</html>

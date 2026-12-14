@@ -114,6 +114,9 @@ jobs:
         run: |
           /tmp/kurdway-browser-lab/bin/python -m playwright install --with-deps chromium
 
+      - name: Offline route privacy and GPS regression
+        run: timeout 120 /tmp/kurdway-browser-lab/bin/python security_tests/offline_routes_lab.py
+
       - name: Browser passkey security regression
         run: |
           set -euo pipefail

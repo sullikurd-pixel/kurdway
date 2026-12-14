@@ -45,7 +45,7 @@ jobs:
 
       - name: Map loader and navigation regression
         run: |
-          for file in atlas-map-*.mjs; do node --check "$file"; done
+          for file in atlas-map-*.mjs route-ui.js live-navigation.js offline-routes*.js; do node --check "$file"; done
           node --test test-*.mjs test-*.cjs
 
       - name: Validate Python syntax

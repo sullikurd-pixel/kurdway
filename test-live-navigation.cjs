@@ -195,3 +195,14 @@ test("GPS interruption resets deviation",()=>{
         "possible_deviation"
     );
 });
+
+test("route start requires a fresh, accurate GPS fix",()=>{
+    const now=100000;
+    const coords={longitude:44,latitude:36,accuracy:10};
+    const origin=(timestamp,changes={})=>LiveNavigation.routeOrigin({timestamp,coords:{...coords,...changes}},now);
+    assert.deepEqual(origin(now),{lat:36,lon:44});
+    for(const timestamp of [now-10001,now+1,NaN,undefined])assert.equal(origin(timestamp),null);
+    for(const accuracy of [NaN,Infinity,-1,101,undefined])assert.equal(origin(now,{accuracy}),null);
+    assert.equal(origin(now,{longitude:181}),null);
+    assert.equal(LiveNavigation.routeOrigin(null),null);
+});

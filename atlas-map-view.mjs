@@ -65,10 +65,20 @@ function attach(map) {
     const retry = document.createElement("button");
     const note = document.createElement("small");
     for (const el of [input, select, retry]) el.style.cssText = "width:100%;height:40px;color:inherit;background:white;margin-top:5px";
-    panel.append(title, input, select, retry, note);
+    const results = document.createElement("div");
+    results.style.cssText = "max-height:18vh;overflow:auto;overscroll-behavior:contain";
+    panel.append(title, input, select, retry, results, note);
+    panel.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            panel.open = false;
+            title.focus();
+        }
+    });
     map.addControl({onAdd: () => panel, onRemove: () => panel.remove()}, "bottom-left");
     const popup = new maplibregl.Popup({maxWidth: "min(80vw,310px)"});
     let timer, revision = 0, renderVersion = 0, data, words, locale;
+
+    let visible = new Map();
 
     function display() {
         popup.remove();
@@ -79,6 +89,39 @@ function attach(map) {
             (!select.value || select.value === p.category) &&
             (!query || [p.label, p.ckb, p.kmr, p.category_label].some(
                 text => text?.normalize().toLocaleLowerCase().includes(query))));
+        visible = new Map(features.map(f => [f.id, f]));
+        results.replaceChildren();
+        if (query) {
+            // Keep the DOM bounded while making every match keyboard accessible.
+            const appendPage = start => {
+                for (const record of features.slice(start, start + 8)) {
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.dir = "auto";
+                    button.style.cssText = "width:100%;height:auto;min-height:44px;text-align:start;padding:6px;overflow-wrap:anywhere;color:inherit";
+                    button.textContent = record.properties.label;
+                    button.onclick = () => {
+                        panel.open = false;
+                        showCard(record);
+                    };
+                    results.append(button);
+                }
+                if (start + 8 < features.length) {
+                    const next = document.createElement("button");
+                    next.style.cssText = "width:100%;height:44px;color:inherit";
+                    next.textContent = (start + 8) + " / " + features.length + " ›";
+                    next.setAttribute("aria-label", {en:"Next results", ckb:"ئەنجامەکانی دواتر", kmr:"Encamên din"}[locale]);
+                    next.onclick = () => {
+                        results.replaceChildren();
+                        appendPage(start + 8);
+                        results.firstElementChild.focus();
+                    };
+                    results.append(next);
+                }
+            };
+            appendPage(0);
+        }
+        panel.setAttribute("aria-busy", "false");
         map.getSource(source)?.setData({type: "FeatureCollection", features});
         title.textContent = words[0] + " · " + (data.state === "zoom_in_required" ? words[1] :
             features.length + " / " + data.features.length + (data.complete ? "" : " · " + words[3]));
@@ -92,6 +135,9 @@ function attach(map) {
         loader.cancel();
         popup.remove();
         data = null;
+        visible.clear();
+        results.replaceChildren();
+        panel.setAttribute("aria-busy", "true");
         if (panel.dataset.state !== "waiting") map.getSource(source)?.setData(empty());
         panel.dataset.state = "waiting";
         title.textContent = words[2];
@@ -133,6 +179,7 @@ function attach(map) {
                 display();
             } catch {
                 if (version !== revision) return;
+                panel.setAttribute("aria-busy", "false");
                 panel.dataset.state = "error";
                 retry.hidden = false;
                 title.textContent = words[0] + " · " + words[4];
@@ -141,7 +188,7 @@ function attach(map) {
     }
 
     map.on("click", source + "groups", async ({features: [group]}) => {
-        if (!data) return;
+        if (!data || map.getCanvas().style.cursor === "crosshair") return;
         const version = renderVersion;
         try {
             const zoom = await map.getSource(source).getClusterExpansionZoom(group.properties.cluster_id);
@@ -150,7 +197,10 @@ function attach(map) {
     });
     map.on("click", source + "points", ({features: [point]}) => {
         if (!data) return;
-        const record = data.features.find(f => f.id === point.properties.identity);
+        if (map.getCanvas().style.cursor !== "crosshair") showCard(visible.get(point.properties.identity));
+    });
+
+    function showCard(record) {
         if (!record) return;
         const p = record.properties;
         const card = document.createElement("article");
@@ -176,9 +226,21 @@ function attach(map) {
         credit.rel = "noopener noreferrer";
         credit.dir = "ltr";
         credit.textContent = data.attribution + " · " + data.license;
-        card.append(credit);
+        const plan = document.createElement("button");
+        plan.type = "button";
+        plan.style.cssText = "width:100%;margin-top:8px;min-height:44px;background:#134f47;color:white;border:0;border-radius:8px";
+        plan.textContent = {en:"Set as destination", ckb:"وەک مەبەست دیاری بکە", kmr:"Wek armanc diyar bike"}[locale];
+        plan.onclick = () => {
+            if (visible.get(record.id) !== record) return;
+            const [lon, lat] = record.geometry.coordinates;
+            popup.remove();
+            window.dispatchEvent(new CustomEvent("kurdway:destination-from-explore", {
+                detail: {lon, lat, title: p.label}
+            }));
+        };
+        card.append(credit, plan);
         popup.setLngLat(record.geometry.coordinates).setDOMContent(card).addTo(map);
-    });
+    }
     input.oninput = select.onchange = display;
     retry.onclick = schedule;
     language.addEventListener("change", schedule);

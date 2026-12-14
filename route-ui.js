@@ -124,7 +124,11 @@ window.addEventListener('kurdway:destination-from-explore',e=>{
  const p=e.detail;
  if(!p||!validPoint(p)||picking||!startEndpointMode())return;
  endpointGeneration++;invalidate();destination=null;selectedPlan=null;
- endpointDraft.From=null;el('routeFrom').value='';
+ kwAccessTarget=null;
+ resetEndpoints();
+ endpointMode=true;
+ points=[];
+ refresh();
  if(['walking','hiking','cycling','mtb','running'].includes(p.activity))el('routeActivity').value=p.activity;
  endpointSet('To',{lat:p.lat,lon:p.lon},p.title);
  endpointMsg('Destination selected. Choose a start location or pick it on the map. Route not yet calculated.');
@@ -156,7 +160,7 @@ function setOrigin(p){const target=destination;if(!target)return;invalidate();po
 el('routeOriginGPS').onclick=()=>{
  if(!destination||!gpsAllowed()){msg('GPS unavailable. Choose a start point on the map.');return;}
  const gen=++originGeneration;msg('Waiting for current GPS position…');
- navigator.geolocation.getCurrentPosition(pos=>{if(gen!==originGeneration)return;const p={lon:pos.coords.longitude,lat:pos.coords.latitude};if(!validPoint(p)||pos.coords.accuracy>100){msg('GPS accuracy insufficient. Choose start on map.');return;}setOrigin(p);},()=>{if(gen===originGeneration)msg('GPS unavailable. Choose start on map.');},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+ navigator.geolocation.getCurrentPosition(pos=>{if(gen!==originGeneration)return;const p=window.KurdwayLiveNavigation.routeOrigin(pos);if(!p){msg('GPS accuracy insufficient. Choose start on map.');return;}setOrigin(p);},()=>{if(gen===originGeneration)msg('GPS unavailable. Choose start on map.');},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
 };
 el('routeOriginMap').onclick=()=>{if(!destination||picking||!ready)return;originGeneration++;picking=true;openPanel(null);map.getCanvas().style.cursor='crosshair';const cancel=()=>{picking=false;map.getCanvas().style.cursor='';map.off('click',choose);document.removeEventListener('keydown',key);};const key=e=>{if(e.key==='Escape'){cancel();openPanel('planPanel');}};const choose=e=>{cancel();setOrigin({lat:e.lngLat.lat,lon:e.lngLat.wrap().lng});};map.on('click',choose);document.addEventListener('keydown',key);};
 el('followRoute').onclick=()=>{if(!route)return;if(tripEnd!==null){openPanel('gpsPanel');gpsStatus('Export and clear the finished recording before starting another.');return;}if(!gpsAllowed()){msg('GPS unavailable. Check location permission.');return;}if(tripStart===null)startGPS();else if(gpsWatch===null)resumeGPS();if(gpsWatch!==null){startVoiceTrip();openPanel(null);}};
@@ -179,11 +183,17 @@ el('calculateRoute').onclick=async()=>{
  invalidate();el('buildEndpoints').hidden=true;const gen=revision;const ctrl=new AbortController();request=ctrl;refresh();msg('Calculating on local routing engine…');
  const timer=setTimeout(()=>ctrl.abort(),30000);
  try{
- const res=await fetch('/api/routes/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points,activity:el('routeActivity').value}),signal:ctrl.signal,credentials:'omit',cache:'no-store'});
+ const res=await fetch('/api/routes/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points,activity:el('routeActivity').value}),signal:ctrl.signal,credentials:'omit',cache:'no-store',redirect:'error'});
  const data=await res.json();
  if(gen!==revision)return;
  if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Route request failed');
- if(data.geometry?.type!=='MultiLineString'||!Array.isArray(data.geometry.coordinates)||!Number.isFinite(data.distance_m)||!Number.isFinite(data.duration_s))throw Error('Invalid route response');
+ if(data.verification!=='unverified'||data.geometry?.type!=='MultiLineString'
+    ||!Number.isFinite(data.distance_m)||data.distance_m<=0
+    ||!Number.isFinite(data.duration_s)||data.duration_s<=0
+    ||!Array.isArray(data.instructions)||data.instructions.length>5000
+    ||data.instructions.some(step=>typeof step?.instruction!=='string'||!Number.isFinite(step.distance_m)))throw Error('Invalid route response');
+ // Apply the same segment and continuity checks before rendering or exporting.
+ new window.KurdwayLiveNavigation(data.geometry);
 
  route=data;refresh();
 
@@ -361,6 +371,7 @@ function resetEndpoints(){clearTimeout(autoTimer);for(const t of Object.values(s
 function editEndpoint(side){if(!startEndpointMode())return false;clearTimeout(autoTimer);endpointDraft[side]=null;invalidate();points=[];msg('');refresh();return true;}
 const endpointMsg=s=>el('endpointStatus').textContent=s;
 function endpointSet(side,p,label){
+ endpointGeneration++;
  clearTimeout(searchTimers[side]);
  if(!validPoint(p)||!startEndpointMode())return;
  endpointDraft[side]={lat:p.lat,lon:p.lon};
@@ -410,10 +421,24 @@ for(const side of ['From','To']){
 }
 el('gpsFrom').onclick=()=>{
  if(!gpsAllowed()){endpointMsg('GPS unavailable. Choose start on map.');return;}
- if(!startEndpointMode())return;const gen=++endpointGeneration;endpointMsg('Waiting for GPS…');
- navigator.geolocation.getCurrentPosition(pos=>{if(gen!==endpointGeneration)return;if(pos.coords.accuracy>100){endpointMsg('GPS accuracy insufficient. Pick a point on map.');return;}endpointSet('From',{lat:pos.coords.latitude,lon:pos.coords.longitude},'My location');},()=>{if(gen===endpointGeneration)endpointMsg('GPS unavailable. Pick a point on map.');},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+ if(picking || !editEndpoint('From'))return;
+ el('routeFrom').value='';
+ el('fromResults').replaceChildren();
+ clearTimeout(searchTimers.From);
+ const gen=++endpointGeneration;endpointMsg('Waiting for GPS…');
+ navigator.geolocation.getCurrentPosition(pos=>{if(gen!==endpointGeneration)return;const point=window.KurdwayLiveNavigation.routeOrigin(pos);
+ if(!point){endpointMsg('GPS accuracy insufficient or position expired. Pick a point on map.');return;}
+ endpointSet('From',point,'My location');},()=>{if(gen===endpointGeneration)endpointMsg('GPS unavailable. Pick a point on map.');},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
 };
-el('swapEndpoints').onclick=()=>{endpointGeneration++;[endpointDraft.From,endpointDraft.To]=[endpointDraft.To,endpointDraft.From];const a=el('routeFrom'),b=el('routeTo');[a.value,b.value]=[b.value,a.value];el('fromResults').replaceChildren();el('toResults').replaceChildren();endpointMsg('Start and destination swapped.');autoEndpoints();};
+el('swapEndpoints').onclick=()=>{
+ if(picking||!startEndpointMode())return;
+ endpointGeneration++;
+ kwAccessTarget=null;
+ invalidate();
+ points=[];
+ refresh();
+ for(const timer of Object.values(searchTimers))clearTimeout(timer);
+ [endpointDraft.From,endpointDraft.To]=[endpointDraft.To,endpointDraft.From];const a=el('routeFrom'),b=el('routeTo');[a.value,b.value]=[b.value,a.value];el('fromResults').replaceChildren();el('toResults').replaceChildren();endpointMsg('Start and destination swapped.');autoEndpoints();};
 function buildEndpoints(automatic=false){
  if(picking){endpointMsg('Finish selecting a point on the map first.');return;}
  const a=endpointDraft.From||coordinateInput(el('routeFrom').value),b=endpointDraft.To||coordinateInput(el('routeTo').value);

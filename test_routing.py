@@ -39,3 +39,29 @@ def test_engine_disabled(monkeypatch):
         assert c.post("/api/routes/plan",json=data).status_code==503
         assert c.post("/api/routes/plan",json=data,headers={"Origin":"https://other.invalid"}).status_code==403
         assert c.post("/api/routes/plan",json={"points":[{"lat":91,"lon":44}]}).status_code==422
+
+
+def test_route_must_reach_each_requested_stop_in_order():
+    from routing import Plan, waypoint_offsets
+    a, via, b = [44, 36], [44.01, 36], [44.02, 36]
+    plan = Plan(points=[{"lon": lon, "lat": lat} for lon, lat in (a, via, b)])
+    assert waypoint_offsets([[a, via], [via, b]], plan, separate_legs=True) == {"start": 0, "end": 0}
+    assert waypoint_offsets([[a, via, b]], plan, separate_legs=False)["end"] == 0
+    for lines in ([[a, b]], [[a, via], [[44.0105, 36], b]], [[a, via], [via, a]]):
+        with pytest.raises(ValueError):
+            waypoint_offsets(lines, plan, separate_legs=True)
+    with pytest.raises(ValueError):
+        waypoint_offsets([[a, b]], plan, separate_legs=False)
+
+
+def test_route_request_privacy_and_validation(monkeypatch):
+    import routing
+    app = FastAPI()
+    app.include_router(router)
+    monkeypatch.setattr(routing, "calculate", lambda plan: {"verification": "unverified"})
+    with TestClient(app, base_url="http://localhost", client=("127.0.0.1", 12345)) as c:
+        data = {"points": [{"lat": 36, "lon": 44}, {"lat": 36.1, "lon": 44.1}]}
+        assert "no-store" in c.post("/api/routes/plan", json=data).headers["cache-control"]
+        assert c.post("/api/routes/plan", json=data, headers={"Forwarded": "for=localhost"}).status_code == 403
+        data["points"][0]["lat"] = True
+        assert c.post("/api/routes/plan", json=data).status_code == 422

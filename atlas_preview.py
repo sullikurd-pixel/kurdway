@@ -96,8 +96,20 @@ async def exercise(page):
     page.set_default_timeout(30000)
     panel = page.locator("#atlas-panel")
     ready = page.locator('#atlas-panel[data-state="ready"]')
+    async def wait(expression, arg=None):
+        async with asyncio.timeout(30):
+            while not await page.evaluate(expression, arg):
+                await asyncio.sleep(.1)
+
     await panel.wait_for()
+    await page.evaluate("map.jumpTo({center:[44.01,36.19],zoom:7})")
+    await page.locator('#atlas-panel[data-state="zoom_in_required"]').wait_for()
+    await page.evaluate("map.jumpTo({center:[29,41],zoom:9})")
+    await page.locator('#atlas-panel[data-state="detail_limit_reached"]').wait_for()
+    if "Incomplete" not in await panel.inner_text():
+        raise RuntimeError("Missing incomplete status")
     await page.evaluate("map.jumpTo({center:[44.01,36.19],zoom:11})")
+    print("Zoom suppression and real dense viewport limit passed")
     for width, height, language, direction in (
         (1280, 800, "en", "ltr"), (820, 1024, "ckb", "rtl"), (390, 844, "ku", "ltr")
     ):
@@ -107,11 +119,22 @@ async def exercise(page):
         assert await panel.get_attribute("dir") == direction
         assert await page.evaluate("map.getSource('kw-atlas').getData().then(d=>d.features.length>0)")
         await panel.locator("summary").click()
+        label = await page.evaluate("""async () =>
+            (await map.getSource('kw-atlas').getData()).features[0].properties.category_label""")
         await panel.locator("input").fill("zzzz_unmatched")
         assert "0 /" in await panel.inner_text()
+
+        await panel.locator("input").fill(label)
+        await panel.locator("div button").first.press("Enter")
+        card = page.locator(".maplibregl-popup article")
+        await card.wait_for()
+        if await card.get_attribute("dir") != direction:
+            raise RuntimeError("Card direction mismatch")
+        await page.keyboard.press("Escape")
+        await panel.locator("summary").click()
         await panel.locator("input").fill("")
         await panel.locator("select").select_option(index=1)
-        assert await page.evaluate("""async () => {
+        await wait("""async () => {
             const data = await map.getSource('kw-atlas').getData();
             const key = document.querySelector('#atlas-panel select').value;
             return data.features.length && data.features.every(f => f.properties.category === key);
@@ -120,19 +143,21 @@ async def exercise(page):
         await panel.locator("summary").click()
         print(width, language, await panel.locator("summary").inner_text())
 
-    async def wait(expression, arg=None):
-        async with asyncio.timeout(30):
-            while not await page.evaluate(expression, arg):
-                await asyncio.sleep(.1)
-
     async def click_layer(layer):
-        await wait("""layer => map.queryRenderedFeatures({layers:[layer]})
-            .some(f=>map.project(f.geometry.coordinates).dist(map.project(map.getCenter()))<130)""", arg=layer)
-        await page.evaluate("""layer => {
-            const f=map.queryRenderedFeatures({layers:[layer]}).find(
-                f=>map.project(f.geometry.coordinates).dist(map.project(map.getCenter()))<130);
-            map.fire('click',{point:map.project(f.geometry.coordinates),lngLat:map.getCenter()});
-        }""", layer)
+        position = """layer => {
+            const canvas = map.getCanvas(), rect = canvas.getBoundingClientRect();
+            const center = map.project(map.getCenter());
+            const targets = map.queryRenderedFeatures({layers:[layer]})
+                .map(f => map.project(f.geometry.coordinates))
+                .sort((a,b) => a.dist(center)-b.dist(center));
+            for (const point of targets) {
+                const x = point.x + rect.left, y = point.y + rect.top;
+                if (document.elementFromPoint(x,y) === canvas) return [x,y];
+            }
+            return null;
+        }"""
+        await wait(position, layer)
+        await page.mouse.click(*await page.evaluate(position, layer))
 
     await wait("() => map.queryRenderedFeatures({layers:['kw-atlascounts']}).length > 0")
     await click_layer("kw-atlasgroups")
@@ -146,8 +171,27 @@ async def exercise(page):
     await wait("() => map.queryRenderedFeatures({layers:['kw-atlaslabels']}).length > 0")
     await click_layer("kw-atlaspoints")
     await page.locator(".maplibregl-popup article").get_by_text("ODbL", exact=False).wait_for()
+    await page.locator(".maplibregl-popup article button").click()
+    await wait("() => document.querySelector('#routeTo').value && !document.querySelector('#routeFrom').value")
     await page.context.set_geolocation({"latitude": 36.19, "longitude": 44.01, "accuracy": 10})
     await page.context.grant_permissions(["geolocation"], origin=page.url.split("/maps")[0])
+    requests = []
+
+    async def unavailable(route):
+        requests.append(route.request.post_data_json["points"])
+        await route.fulfill(status=503, json={"detail": "Routing unavailable"})
+
+    await page.route("**/api/routes/plan", unavailable)
+    await page.locator("#gpsFrom").click()
+    await wait("() => document.querySelector('#routeStatus').textContent === 'Routing unavailable'")
+    if requests[0][0] != {"lat": 36.19, "lon": 44.01} or await page.locator("#followRoute").is_visible():
+        raise RuntimeError("Unexpected GPS origin or route available after error")
+    await page.locator("#calculateReturn").click()
+    await wait("() => document.querySelector('#routeStatus').textContent === 'Routing unavailable'")
+    if len(requests) != 2 or requests[1] != requests[0][::-1]:
+        raise RuntimeError("Return request must reverse endpoints")
+    await page.unroute("**/api/routes/plan", unavailable)
+    print("GPS origin, destination, reverse routing and unavailable engine passed")
     await page.locator("#openGPS").click()
     assert await page.locator("#gpsPanel").is_visible()
     await page.locator("#gpsStart").click()
@@ -222,6 +266,8 @@ async def run(directory, check):
                             name = req.url.rsplit("/", 1)[-1]
                             if name in {f"{i}-{i+255}.pbf" for i in range(0, 65536, 256)}:
                                 path = directory / name
+                                if not path.is_file():
+                                    print("Missing glyph range", name)
                                 if path.is_file():
                                     return await route.fulfill(path=path, headers={"Access-Control-Allow-Origin": "*"})
                         return await route.abort()
@@ -229,12 +275,15 @@ async def run(directory, check):
 
                 await page.route("**/*", local)
                 if check:
-                    page.on("pageerror", lambda e: print("Page error", e.name))
+                    errors = []
+                    page.on("pageerror", lambda e: errors.append(e.name))
                     page.on("console", lambda m: print("Map resource error") if m.text.startswith("KURDWAY map:") else None)
                 await page.goto(origin + "/maps", wait_until="domcontentloaded")
                 if check:
                     async with asyncio.timeout(180):
                         await exercise(page)
+                    if errors:
+                        raise RuntimeError(f"Browser exceptions: {errors}")
                 else:
                     await page.wait_for_event("close", timeout=1800000)
                 await browser.close()

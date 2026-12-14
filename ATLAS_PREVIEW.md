@@ -41,12 +41,31 @@ requires snapshot review. Never replace a digest just to pass the check.
 The HTTP audit compares identities and coordinates across seven fixed
 viewports and three locales. Chromium uses the real local gateway and the
 existing map shell with a blank base style, local glyphs and simulated GPS.
-Tests exercise rendered layers via MapLibre events. CI runs synthetic
+Chromium clicks visible canvas features with the mouse and opens search
+results by keyboard. A dense viewport exercises the incomplete state. A
+controlled 503 verifies GPS origin, reversed endpoints and unavailable routing.
+CI runs synthetic
 gateway and loader tests without private data. For an interactive session on
 a trusted workstation with a display, omit --check. External basemap services
 can then receive viewport requests. Service workers are disabled in this
 isolated session. Physical GPS, offline recovery and field navigation require
 separate testing.
+
+## Directions and GPS
+
+Selecting a destination in an Atlas card clears the previous route. The user
+can choose a start on the map or request a fresh GPS fix. The planner rejects
+invalid coordinates, future timestamps, fixes older than ten seconds and
+accuracy outside 0–100 m. Active navigation retains its stricter 30 m limit.
+Reverse planning sends a new request to the local engine. A failed calculation
+leaves follow and export unavailable. The map shell cache is version 24 so
+the planner and GPS helper refresh together. API data stays outside that cache.
+
+The local routing adapters check the 100 m snapping limit at the endpoints
+and intermediate stops. BRouter needs matching vertices in traversal order.
+Valhalla must return one leg per requested pair with at most five metres
+between consecutive legs. These checks do not verify access or safety.
+The local engines must be configured separately for successful route tests.
 
 ## Interpretation and security review
 

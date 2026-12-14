@@ -66,6 +66,17 @@
 
     class LiveNavigation {
 
+        static routeOrigin(position, now=Date.now()){
+            const {longitude:lon,latitude:lat,accuracy}=position?.coords || {};
+            const timestamp=position?.timestamp;
+            if(!validPoint([lon,lat]) || !Number.isFinite(accuracy)
+                || accuracy<0 || accuracy>100 || !Number.isFinite(timestamp)
+                || !Number.isFinite(now) || timestamp>now || now-timestamp>10000){
+                return null;
+            }
+            return {lat,lon};
+        }
+
         constructor(geometry){
 
             this.segments=[];

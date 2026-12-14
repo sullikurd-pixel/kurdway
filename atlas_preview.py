@@ -8,6 +8,7 @@ import socket
 import time
 from pathlib import Path
 
+import httpx
 import uvicorn
 from starlette.responses import Response, HTMLResponse
 
@@ -216,6 +217,43 @@ async def exercise(page):
     print("Cluster expansion, card, GPS and planning controls, retry passed")
 
 
+async def relay(transport, origin, session, method, url, headers, body):
+    """Keep the secret out of Playwright request objects and its diagnostics."""
+    target = httpx.URL(url)
+    if (not url.startswith(origin + "/") or target.scheme != "http"
+            or target.host != "127.0.0.1" or target.userinfo
+            or target.port != httpx.URL(origin).port):
+        return 403, {}, b""
+    if method not in {"GET", "POST"} or len(body) > 65536:
+        return 403, {}, b""
+    if method == "POST" and (url != origin + ROUTE or headers.get("origin") != origin):
+        return 403, {}, b""
+    # Direct transport has no cookie jar, request logging or redirect handling.
+    outgoing = {k: headers[k] for k in ("content-type", "origin") if k in headers}
+    outgoing["x-preview-session"] = session
+    request = httpx.Request(method, target, headers=outgoing, content=body)
+    try:
+        async with asyncio.timeout(30):
+            response = await transport.handle_async_request(request)
+            try:
+                if response.is_redirect:
+                    return 502, {}, b""
+                payload = bytearray()
+                async for block in response.aiter_bytes():
+                    if len(payload) + len(block) > 16 * 1024 * 1024:
+                        return 502, {}, b""
+                    payload.extend(block)
+                allowed = {"content-type", "cache-control", "content-security-policy",
+                           "referrer-policy", "x-content-type-options", "x-robots-tag",
+                           "pragma", "permissions-policy"}
+                response_headers = {k: v for k, v in response.headers.items() if k in allowed}
+                return response.status_code, response_headers, bytes(payload)
+            finally:
+                await response.aclose()
+    except (httpx.HTTPError, TimeoutError, OSError):
+        return 503, {"cache-control": "no-store"}, b""
+
+
 async def run(directory, check):
     from playwright.async_api import async_playwright
     session = secrets.token_urlsafe(32)
@@ -232,7 +270,8 @@ async def run(directory, check):
                 if task.done():
                     raise RuntimeError("Preview failed to start")
                 await asyncio.sleep(.05)
-            async with async_playwright() as pw:
+            async with (async_playwright() as pw,
+                        httpx.AsyncHTTPTransport(trust_env=False, retries=0) as transport):
                 browser = await pw.chromium.launch(headless=check)
                 page = await browser.new_page(service_workers="block")
                 assert (await page.request.get(origin + VIEW)).status == 403
@@ -247,13 +286,12 @@ async def run(directory, check):
                                     req.url == origin + ROUTE and req.method == "POST"
                                     and len(req.post_data_buffer or b"") <= 65536))):
                             return await route.abort()
-                        # Never propagate authentication across redirects.
-                        result = await route.fetch(headers={**req.headers, "x-preview-session": session},
-                                                   max_redirects=0)
-                        try:
-                            return await route.fulfill(response=result)
-                        finally:
-                            await result.dispose()
+                        status, headers, body = await relay(
+                            transport, origin, session, req.method, req.url,
+                            req.headers, req.post_data_buffer or b"")
+                        if not page.is_closed():
+                            await route.fulfill(status=status, headers=headers, body=body)
+                        return
                     if req.is_navigation_request():
                         return await route.abort()
                     if check:
@@ -286,6 +324,7 @@ async def run(directory, check):
                         raise RuntimeError(f"Browser exceptions: {errors}")
                 else:
                     await page.wait_for_event("close", timeout=1800000)
+                await page.unroute_all(behavior="wait")
                 await browser.close()
         finally:
             server.should_exit = True

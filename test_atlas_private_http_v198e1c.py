@@ -452,3 +452,45 @@ def test_preview_boundary(tmp_path, monkeypatch):
         assert response.status_code == 200
         assert session.encode() not in response.content
         assert token not in response.content
+
+
+def test_preview_relay_does_not_forward_or_log_authentication(capsys):
+    import asyncio
+    import httpx
+    from atlas_preview import relay, ROUTE, VIEW
+
+    origin = "http://127.0.0.1:4567"
+    session = secrets.token_urlsafe(32)
+    calls = []
+
+    async def endpoint(request):
+        calls.append(request)
+        assert request.headers["x-preview-session"] == session
+        assert "cookie" not in request.headers and "authorization" not in request.headers
+        if len(calls) == 1:
+            return httpx.Response(302, headers={"location": "https://example.invalid/"})
+        if len(calls) == 2:
+            raise httpx.ReadError("session " + session)
+        return httpx.Response(200, headers={"x-preview-session": session, "cache-control": "no-store"},
+                              content=b"ok")
+
+    async def exercise():
+        async with httpx.MockTransport(endpoint) as transport:
+            async def send(url, method="GET", headers=None):
+                return await relay(transport, origin, session, method, url, headers or {}, b"")
+
+            for url in ("http://127.0.0.1:5555/maps", "https://example.invalid/", origin + "@example.invalid/"):
+                assert (await send(url))[0] == 403
+            assert (await send(origin + ROUTE, "POST", {"origin": "https://example.invalid"}))[0] == 403
+            assert not calls
+            assert (await send(origin + VIEW))[0] == 502
+            assert (await send(origin + VIEW))[0] == 503
+            status, headers, data = await send(origin + ROUTE, "POST", {
+                "origin": origin, "cookie": "private", "authorization": "private"
+            })
+            assert (status, headers, data) == (200, {"cache-control": "no-store"}, b"ok")
+            assert len(calls) == 3
+
+    asyncio.run(exercise())
+    output = capsys.readouterr()
+    assert session not in output.out + output.err

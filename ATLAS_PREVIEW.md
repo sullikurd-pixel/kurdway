@@ -3,9 +3,11 @@
 Run from the repository root with the development Python environment, Playwright
 Chromium, Node 24 and the two local staging snapshots named in
 `atlas_map_integration_audit.py`. Keep port forwarding disabled. The preview
-uses an ephemeral loopback port and expires after 30 minutes. Playwright adds
-the session header to restricted local requests. The gateway token stays in
-the server. The public website has no Atlas endpoint.
+uses an ephemeral loopback port and expires after 30 minutes. A Python HTTPX transport adds
+the session header after browser interception. Playwright never receives
+the credential. The relay uses a fixed loopback origin, strips cookies and
+authorization, rejects redirects, and forwards only selected response headers.
+Browser shutdown drains pending handlers. The gateway token stays in the server. The public website has no Atlas endpoint.
 
 ## Local verification and recovery
 

@@ -12,9 +12,10 @@ from fastapi import APIRouter, HTTPException, Request as APIRequest
 from pydantic import BaseModel, Field, ConfigDict
 
 import api_access
+from routing_channel import PrivatePost, ENDPOINT, LIMIT, PROFILES
 
 router = APIRouter(route_class=api_access.MemberRoute)
-MAX_RESPONSE = 8 * 1024 * 1024
+MAX_RESPONSE = LIMIT
 
 class Point(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -138,7 +139,7 @@ def normalize_brouter(data, plan):
             "source":"Local BRouter / OpenStreetMap",
             "verification":"unverified", "elevation_profile":build_elevation_profile(coords)}
 
-BROUTER_PROFILES = {'walking':'hiking-mountain','hiking':'hiking-mountain','cycling':'trekking','mtb':'mtb','running':'hiking-mountain'}
+BROUTER_PROFILES = PROFILES
 
 def calculate_brouter(plan):
     from trail_safety import check_waypoints, check_route
@@ -147,11 +148,11 @@ def calculate_brouter(plan):
     params = urlencode({"lonlats":"|".join(f"{p.lon},{p.lat}" for p in plan.points),
                         "profile":BROUTER_PROFILES[plan.activity],"alternativeidx":"0","format":"geojson"})
     # Never place coordinates in a URL. GET-only engines must fail closed.
-    req = Request("http://127.0.0.1:17777/brouter", data=params.encode("ascii"),
+    req = Request(ENDPOINT, data=params.encode("ascii"),
                   headers={"Content-Type": "application/x-www-form-urlencoded",
                            "Cache-Control": "no-store", "Accept": "application/geo+json, application/vnd.geo+json"})
     try:
-        with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=25) as response:
+        with PrivatePost().open(req, timeout=25) as response:
             if response.status != 200:
                 raise ValueError("Incomplete BRouter response")
             raw = response.read(MAX_RESPONSE+1)

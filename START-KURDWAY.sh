@@ -4,51 +4,28 @@ set -e
 
 cd "$(dirname "$0")"
 
+ulimit -c 0
+if [ "${1:-}" = "--private-supervisor" ]; then
+    exec .venv/bin/python KURDWAY_ROUTING_BUILD.py auto
+fi
+
 mkdir -p "$HOME/KURDWAY-logs"
 
 echo "===== STARTING KURDWAY ====="
 
-if ! docker inspect -f '{{.State.Running}}' \
-kurdway-brouter 2>/dev/null | grep -qx true; then
-
-    ./REPAIR-BROUTER.sh
-
+# The separately provisioned supervisor runs "auto" under its own UID.
+# Never give the web account container lifecycle authority.
+if [ "${KURDWAY_PRIVATE_PLANNER:-0}" = 1 ]; then
+    .venv/bin/python KURDWAY_ROUTING_BUILD.py api-check
+    export KURDWAY_BROUTER_ENABLED=1
+else
+    export KURDWAY_BROUTER_ENABLED=0
 fi
-
-echo "===== CHECK ROUTING ENGINE ====="
-
-READY=0
-
-for i in $(seq 1 20); do
-
-    if curl -fsS --max-time 10 \
-    "http://127.0.0.1:17777/brouter?lonlats=44.0092,36.1911%7C44.0150,36.1950&profile=hiking-mountain&alternativeidx=0&format=geojson" \
-    | .venv/bin/python -c '
-import json,sys
-data=json.load(sys.stdin)
-assert any(
-    f.get("geometry",{}).get("type")=="LineString"
-    and len(f["geometry"].get("coordinates",[]))>=2
-    for f in data.get("features",[])
-)
-' 2>/dev/null; then
-
-        READY=1
-        break
-
-    fi
-
-    sleep 2
-
-done
-
-test "$READY" = 1
-
-echo "BROUTER: ONLINE"
+export KURDWAY_VALHALLA_ENABLED=0
 
 if ! ss -ltn | grep -q ':8782 '; then
 
-    KURDWAY_BROUTER_ENABLED=1 nohup \
+    nohup \
     .venv/bin/python platform_preview.py \
     > "$HOME/KURDWAY-logs/navigation.log" 2>&1 \
     < /dev/null &
@@ -57,9 +34,9 @@ fi
 
 if ! ss -ltn | grep -q ':8793 '; then
 
-    KURDWAY_BROUTER_ENABLED=1 nohup \
+    nohup \
     .venv/bin/python -m uvicorn server:app \
-    --host 127.0.0.1 --port 8793 \
+    --host 127.0.0.1 --port 8793 --no-access-log --no-proxy-headers \
     > "$HOME/KURDWAY-logs/development.log" 2>&1 \
     < /dev/null &
 

@@ -181,11 +181,11 @@ def local_checks(full, brouter):
         if set(report["median_p95_ms"]) != {"session", "plan"}:
             raise RuntimeError("Missing API timings")
         if full:
-            if report["python"] < 2751 or report["javascript"] < 116 or report["subtests"] < 6:
+            if report["python"] < 2755 or report["javascript"] < 116 or report["subtests"] < 6:
                 raise RuntimeError("Regression baseline missing")
             step("Quality Gate", [sys.executable, str(Path(__file__).resolve())])
         tools = Path.home() / "KURDWAY/security-tools"
-        targets = ("server.py routing.py platform_preview.py api_access.py routing_preview.py backup.py "
+        targets = ("server.py routing.py routing_channel.py routing_runtime.py KURDWAY_ROUTING_BUILD.py platform_preview.py api_access.py routing_preview.py backup.py "
                    "elevation_profile.py passkey_challenge.py passkey_storage.py passkey_identity.py "
                    "passkey_vault.py passkey_sessions.py passkey_service.py registration_authorization.py "
                    "shared_challenge.py account_security_epoch.py member_registration_guard.py intelligence "

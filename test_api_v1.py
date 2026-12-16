@@ -171,6 +171,7 @@ def test_engine_location_never_in_url(monkeypatch):
             requests.append(request)
             raise OSError()
     monkeypatch.setattr(routing,"build_opener",lambda *a:Adapter())
+    monkeypatch.setattr(routing,"PrivatePost",Adapter)
     monkeypatch.setenv("KURDWAY_VALHALLA_ENABLED","1")
     for mode in ("1","0"):
         monkeypatch.setenv("KURDWAY_BROUTER_ENABLED",mode)
@@ -260,7 +261,7 @@ def test_private_brouter_contract(client, monkeypatch):
 
     engine = Engine()
     monkeypatch.setenv("KURDWAY_BROUTER_ENABLED", "1")
-    monkeypatch.setattr("routing.build_opener", lambda *args: engine)
+    monkeypatch.setattr("routing.PrivatePost", lambda: engine)
     for url in ROUTES:
         engine.status = 200
         response = client.post(url, json=POINTS)
@@ -289,3 +290,52 @@ def test_local_api_timings(client, monkeypatch):
             assert response.status_code == 200
         p95 = quantiles(samples, n=100, method="inclusive")[94]
         print(f"\nKW_TIMING {label} {median(samples):.3f} {p95:.3f}")
+
+
+def test_private_socket_transport(client, monkeypatch, tmp_path, caplog):
+    """Real Unix framing with a synthetic same-process peer and fixture geometry."""
+    import os
+    import socket
+    import threading
+    import json
+    import routing_channel as ch
+    import routing_runtime as rt
+
+    endpoint = tmp_path/"planner.sock"
+    uid = os.getuid()
+    monkeypatch.setattr(ch,"SOCKET",endpoint)
+    monkeypatch.setattr(ch,"identity",lambda *a:None)
+    conf = dict(worker_uid=uid, shared_gid=os.getgid())
+    monkeypatch.setattr(ch,"policy",lambda:conf)
+    monkeypatch.setenv("KURDWAY_BROUTER_ENABLED","1")
+    monkeypatch.setattr("routing.build_opener",lambda *a: pytest.fail("No network fallback"))
+    requests = []
+
+    class Synthetic:
+        def plan(self, data):
+            requests.append(ch.canonical(data))
+            return json.dumps({"type":"FeatureCollection","features":[{
+                "geometry":{"type":"LineString","coordinates":[[10,60],[10.01,60.01]]},
+                "properties":{"track-length":"1250","total-time":"910","filtered ascend":"12"}}]}).encode()
+
+    def reply():
+        for _ in ROUTES:
+            conn, _ = listener.accept()
+            with conn:
+                rt.handle(conn, Synthetic(), dict(api_uid=uid,worker_uid=uid+1))
+
+    with socket.socket(socket.AF_UNIX) as listener:
+        listener.bind(str(endpoint))
+        endpoint.chmod(0o660)
+        listener.listen(1)
+        listener.settimeout(4)
+        thread = threading.Thread(target=reply)
+        thread.start()
+        for url in ROUTES:
+            response = client.post(url,json=POINTS)
+            assert response.status_code == 200 and not response.json()["navigation_allowed"]
+        thread.join(5)
+        assert not thread.is_alive() and len(requests)==2
+        conf["worker_uid"] += 1
+        assert client.post(ROUTES[1],json=POINTS).status_code==503
+    assert "10.01" not in caplog.text

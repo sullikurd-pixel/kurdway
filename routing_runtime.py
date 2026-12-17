@@ -15,7 +15,7 @@ import time
 
 from governance.quality_gate import Budget, MIB
 from routing_channel import (DIRECTORY, SOCKET, LIMIT, canonical, exchange, identity,
-                             peer, policy, receive, require, send)
+                             peer, policy, receive, require, require_private_host, send)
 
 IMAGE = "ghcr.io/abrensch/brouter@sha256:8c6e3f6d187b125e8ee6eea4d60d6ab3e26f722ec352aa03aca1479fa0b52f99"
 BASE = Path.home() / ".kurdway-routing"
@@ -279,6 +279,7 @@ def serve():
 
     def create():
         guard.sample(start=True)
+        require_private_host()
         require(policy() == conf)
         verify_segments(SEGMENTS, conf["segments"])
         return Worker(command, guard)
@@ -302,6 +303,8 @@ def serve():
                 while not state.stopped:
                     guard.sample()
                     require(policy() == conf)
+                    if state.clock() >= state.next_check:
+                        require_private_host()
                     state.tick()
                     if state.stopped:
                         break

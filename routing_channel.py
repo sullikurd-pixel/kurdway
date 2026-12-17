@@ -25,6 +25,29 @@ def require(condition):
         raise PermissionError("Private routing unavailable")
 
 
+LEGACY_PORT = 17777
+
+
+def require_clear_port(proc_net=Path("/proc/net")):
+    """Check local socket metadata only. Never connect to the legacy service."""
+    for table in ("tcp", "tcp6", "udp", "udp6"):
+        with (proc_net / table).open("rb") as stream:
+            require(stream.readline().split()[:2] == [b"sl", b"local_address"])
+            for row in stream:
+                fields = row.split()
+                require(len(fields) >= 4)
+                address, separator, port = fields[1].partition(b":")
+                require(bool(address) and separator and len(port) == 4)
+                require(int(port, 16) != LEGACY_PORT)
+
+
+def require_private_host():
+    # A container's network namespace cannot establish the host's forwarding state.
+    require(not any(os.environ.get(key) for key in ("CODESPACES", "CODESPACE_NAME")))
+    require(not Path("/workspaces/.codespaces/shared").exists())
+    require_clear_port()
+
+
 def policy():
     for path in (POLICY.parent, POLICY):
         info = path.lstat()
@@ -43,6 +66,7 @@ def validate_policy(config):
 
 
 def identity(conf, role):
+    require_private_host()
     require(os.getuid() == os.geteuid() == conf[role] and os.getuid() != 0)
     require(not os.access("/var/run/docker.sock", os.W_OK))
     require(os.environ.get("DOCKER_HOST") is None)

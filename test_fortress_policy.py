@@ -271,3 +271,77 @@ def test_api_control_separation_and_manual_stop():
         ch.send(b,b"stop",deadline)
         rt.handle(a,state,dict(worker_uid=uid,api_uid=uid+1))
         assert state.stopped and ch.receive(b,32,deadline)==b"unavailable"
+
+
+def test_retirement_requires_explicit_stop_and_no_forwarding():
+    from KURDWAY_ROUTING_BUILD import IMAGE, verify_retirement
+
+    stopped = ["/kurdway-brouter", IMAGE, "exited", "no", False]
+    verify_retirement(stopped, [])
+    verify_retirement(stopped, [{"sourcePort": 17778}])
+    for index, change in enumerate(("/other", "other-image", "running", "unless-stopped", True)):
+        altered = stopped.copy()
+        altered[index] = change
+        with pytest.raises(PermissionError):
+            verify_retirement(altered, [])
+    for ports in (None, [{}], [{"sourcePort": "17777"}], [{"sourcePort": 17777}],
+                  [{"sourcePort": 17777, "visibility": "private"}]):
+        with pytest.raises(PermissionError):
+            verify_retirement(stopped, ports)
+
+
+def test_retirement_metadata_only_and_missing_evidence(monkeypatch):
+    import KURDWAY_ROUTING_BUILD as ops
+
+    monkeypatch.setenv("CODESPACE_NAME", "test-workspace")
+    monkeypatch.setattr(ops, "require_clear_port", lambda: None)
+    commands = []
+
+    def read(command, **kwargs):
+        commands.append(command)
+        if command[0] == "/usr/bin/docker":
+            return json.dumps(["/kurdway-brouter", ops.IMAGE, "exited", "no", False])
+        return "[]"
+
+    monkeypatch.setattr(ops.subprocess, "check_output", read)
+    ops.retirement_check()
+    assert len(commands) == 2 and "inspect" in commands[0]
+    assert "Config.Env" not in str(commands) and "logs" not in str(commands)
+    assert commands[1][-2:] == ["--json", "sourcePort"]
+    monkeypatch.delenv("CODESPACE_NAME")
+    with pytest.raises(PermissionError):
+        ops.retirement_check()
+
+
+def test_listener_detection_without_network_requests(tmp_path):
+    import routing_channel as ch
+
+    tables = [tmp_path / name for name in ("tcp", "tcp6", "udp", "udp6")]
+    clear = "sl local_address rem_address st\n0: 00000000:4572 00000000:4571 0A\n"
+    with pytest.raises(FileNotFoundError):
+        ch.require_clear_port(tmp_path)
+    for table in tables:
+        table.write_text(clear)
+    ch.require_clear_port(tmp_path)
+    for table in tables:
+        table.write_text(clear.replace("4572", "4571"))
+        with pytest.raises(PermissionError):
+            ch.require_clear_port(tmp_path)
+        table.write_text(clear)
+    tables[0].write_text("unavailable")
+    with pytest.raises(PermissionError):
+        ch.require_clear_port(tmp_path)
+
+
+def test_codespace_cannot_activate_planner(monkeypatch):
+    import routing_channel as ch
+    import routing_runtime as rt
+
+    monkeypatch.setenv("CODESPACES", "true")
+    monkeypatch.setattr(rt, "policy", lambda: {})
+    with pytest.raises(PermissionError):
+        rt.preflight()
+    with pytest.raises(PermissionError):
+        ch.identity({}, "api_uid")
+    settings = json.loads((ROOT / ".vscode/settings.json").read_text())
+    assert settings["remote.portsAttributes"]["17777"]["onAutoForward"] == "ignore"

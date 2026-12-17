@@ -1,0 +1,7 @@
+{
+    "remote.portsAttributes": {
+        "17777": {
+            "onAutoForward": "ignore"
+        }
+    }
+}

@@ -2,9 +2,9 @@
 """KURDWAY local routing engine setup and private preview integration.
 Explicitly run engine-install to download public routing data; no GPS leaves the server.
 """
-import argparse, os, sys, subprocess, shutil, math, hashlib, tempfile
+import argparse, os, sys, subprocess, shutil, math, hashlib, tempfile, json, re
 from pathlib import Path
-from routing_channel import policy, identity
+from routing_channel import LEGACY_PORT, policy, identity, require, require_clear_port
 from governance.quality_gate import MIB
 ROOT=Path(__file__).resolve().parent
 from routing_runtime import BASE, IMAGE, operation
@@ -52,11 +52,48 @@ def build():
     subprocess.run([sys.executable,"-m","pytest","-q"],cwd=ROOT,check=True)
     subprocess.run(["git","diff","--check"],cwd=ROOT,check=True)
 
+def verify_retirement(container, ports):
+    """The retained engine must be stopped even if no listener is visible."""
+    require(container == ["/kurdway-brouter", IMAGE, "exited", "no", False])
+    require(type(container[-1]) is bool)
+    require(isinstance(ports, list))
+    for entry in ports:
+        require(isinstance(entry, dict))
+        port = entry.get("sourcePort")
+        require(type(port) is int and 0 < port <= 65535 and port != LEGACY_PORT)
+
+
+def retirement_check():
+    """Operator-only Codespaces audit. Never called by the API or worker."""
+    name = os.environ.get("CODESPACE_NAME", "")
+    require(re.fullmatch(r"[a-z0-9-]{1,128}", name))
+    template = "[" + ",".join("{{json ." + field + "}}" for field in
+        ("Name", "Config.Image", "State.Status", "HostConfig.RestartPolicy.Name",
+         "HostConfig.AutoRemove")) + "]"
+
+    def read(command):
+        output = subprocess.check_output(command, timeout=30, stderr=subprocess.DEVNULL,
+                                         stdin=subprocess.DEVNULL)
+        return json.loads(output)
+
+    container = read(["/usr/bin/docker", "--host=unix:///var/run/docker.sock",
+                      "inspect", "--type=container", "--format", template, "kurdway-brouter"])
+    ports = read(["/usr/bin/gh", "codespace", "ports", "-c", name, "--json", "sourcePort"])
+    require_clear_port()
+    verify_retirement(container, ports)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=["build","tiles","engine-install","engine-start","probe","start","auto","api-check","preflight","status","stop"],default="build",nargs="?")
+    parser.add_argument("action",choices=["build","tiles","engine-install","engine-start","probe","start","auto","api-check","retirement-check","preflight","status","stop"],default="build",nargs="?")
     a=parser.parse_args().action
     if a=="tiles":print("\n".join(tiles()))
+    elif a=="retirement-check":
+        try:
+            retirement_check()
+        except (OSError, ValueError, subprocess.SubprocessError):
+            raise SystemExit("Retirement incomplete or unverified. Check Docker, host sockets and Codespaces Ports.") from None
+        print("Legacy engine exited, restart off, port 17777 clear and unforwarded.")
     elif a=="engine-install":install_engine()
     elif a=="build":build()
     else:operation(a)
